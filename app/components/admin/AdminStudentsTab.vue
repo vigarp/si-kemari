@@ -8,6 +8,7 @@ import { parseExcelStudentText } from '#shared/utils/smart-paste'
 const { selectedClassId } = useAcademicContext()
 const students = ref<AttendanceStudent[]>([])
 const courses = ref<Course[]>([])
+const searchQuery = ref('')
 const addOpen = ref(false)
 const pasteOpen = ref(false)
 const pasteText = ref('')
@@ -23,6 +24,14 @@ const singleForm = reactive({
 })
 
 const parsedPreview = computed(() => parseExcelStudentText(pasteText.value))
+
+const filteredStudents = computed(() => {
+  const q = searchQuery.value.trim().toLowerCase()
+  if (!q) return students.value
+  return students.value.filter(
+    (st) => st.fullName.toLowerCase().includes(q) || st.nim.toLowerCase().includes(q),
+  )
+})
 
 function resetSingleForm(): void {
   singleForm.nim = ''
@@ -144,11 +153,23 @@ onMounted(loadStudents)
         :description="feedback.text"
       />
 
+      <UInput
+        v-if="students.length > 0"
+        v-model="searchQuery"
+        icon="i-lucide-search"
+        placeholder="Cari nama atau NIM..."
+        size="sm"
+        class="w-full"
+      />
+
       <div v-if="students.length === 0" class="text-center py-6 text-xs text-slate-500">
         Belum ada mahasiswa terdaftar pada kelas ini.
       </div>
-      <div v-else class="divide-y divide-slate-200 dark:divide-slate-800 max-h-96 overflow-y-auto">
-        <div v-for="st in students" :key="st.id" class="py-2.5 flex items-center justify-between gap-2">
+      <div v-else-if="filteredStudents.length === 0" class="text-center py-6 text-xs text-slate-500">
+        Tidak ada mahasiswa yang cocok dengan "{{ searchQuery }}".
+      </div>
+      <div v-else class="divide-y divide-slate-200 dark:divide-slate-800">
+        <div v-for="st in filteredStudents" :key="st.id" class="py-2.5 flex items-center justify-between gap-2">
           <div class="min-w-0 space-y-0.5">
             <div class="flex items-center gap-1.5">
               <span class="text-sm sm:text-base font-semibold text-slate-900 dark:text-slate-100 truncate">{{ st.fullName }}</span>
