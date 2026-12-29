@@ -14,7 +14,10 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "db:generate": "drizzle-kit generate",
-    "db:push": "drizzle-kit push"
+    "db:push": "drizzle-kit push",
+    "db:check": "node scripts/db-cli.mjs check",
+    "db:reset": "node scripts/db-cli.mjs reset",
+    "db:seed": "node scripts/db-cli.mjs seed"
   },
   "dependencies": {
     "@fullcalendar/core": "^6.1.21",

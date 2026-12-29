@@ -38,6 +38,10 @@ npm run test:coverage  # Jalankan unit test + v8 coverage report
 npm run typecheck      # Pemeriksaan TypeScript strict
 npm run lint           # Pemeriksaan ESLint
 npm run build          # Build produksi + PWA service worker
+npm run db:check       # Cek konektivitas DB (Turso / SQLite lokal) & jumlah baris tabel
+npm run db:reset -- --confirm-reset                 # Bersihkan tabel lokal & buat ulang skema
+npm run db:reset -- --confirm-reset --force-remote  # Bersihkan tabel Turso remote (eksplisit)
+npm run db:seed        # Buat skema, admin default & impor JSON sife003 (opsional --source=...)
 ```
 
 ## Migrasi Data Awal dari `sife003`

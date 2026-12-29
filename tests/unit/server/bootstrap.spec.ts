@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createDbFromClient } from '../../../server/database/client'
 import {
   ensureDatabaseTables,
+  resetDatabaseTables,
   seedDefaultAdmin,
   seedFromSife003Data,
   type Sife003SeedInput,
@@ -148,6 +149,27 @@ describe('server/database/bootstrap & context repo', () => {
     expect(ctx.classes).toHaveLength(1)
     expect(ctx.defaultSemesterId).toBe('sem-20261')
     expect(ctx.defaultClassId).toBe('cls-03sife003')
+    client.close()
+  })
+
+  it('drops legacy and existing tables cleanly then recreates schema', async () => {
+    const { client, db } = await createTestDb()
+    await client.execute('CREATE TABLE legacy_agenda (id INTEGER PRIMARY KEY)')
+    await client.execute('INSERT INTO legacy_agenda (id) VALUES (1)')
+    await seedFromSife003Data(db, sampleSeed)
+
+    const dropped = await resetDatabaseTables(client)
+    expect(dropped).toContain('legacy_agenda')
+    expect(dropped).toContain('semesters')
+
+    const tables = await client.execute(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'legacy_agenda'",
+    )
+    expect(tables.rows).toHaveLength(0)
+
+    const ctx = await getAcademicContext(db)
+    expect(ctx.semesters).toHaveLength(0)
+    expect(ctx.classes).toHaveLength(0)
     client.close()
   })
 })

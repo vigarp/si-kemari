@@ -250,6 +250,33 @@ export async function ensureDatabaseTables(client: Client): Promise<void> {
   }
 }
 
+const SAFE_TABLE_NAME_REGEX = /^[A-Za-z_][A-Za-z0-9_]*$/
+
+export async function resetDatabaseTables(client: Client): Promise<string[]> {
+  const result = await client.execute(
+    `SELECT name FROM sqlite_master
+     WHERE type = 'table'
+       AND name NOT LIKE 'sqlite_%'
+       AND name NOT LIKE '_litestream_%'`,
+  )
+
+  const tableNames = result.rows
+    .map((row) => String(row.name ?? ''))
+    .filter((name) => SAFE_TABLE_NAME_REGEX.test(name))
+
+  await client.execute('PRAGMA foreign_keys = OFF')
+  try {
+    for (const tableName of tableNames) {
+      await client.execute(`DROP TABLE IF EXISTS "${tableName}"`)
+    }
+  } finally {
+    await client.execute('PRAGMA foreign_keys = ON')
+  }
+
+  await ensureDatabaseTables(client)
+  return tableNames
+}
+
 export async function seedDefaultAdmin(
   db: AppDatabase,
   defaultPassword?: string,
