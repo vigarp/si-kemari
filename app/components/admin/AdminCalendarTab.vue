@@ -47,7 +47,7 @@ function formatEventDateRange(ev: AcademicCalendarEvent): string {
 }
 
 const groupedEvents = computed(() => {
-  const sorted = [...events.value].sort((a, b) => a.startDate.localeCompare(b.startDate))
+  const sorted = [...events.value].sort((a, b) => b.startDate.localeCompare(a.startDate))
   const groups = new Map<string, AcademicCalendarEvent[]>()
 
   for (const ev of sorted) {
