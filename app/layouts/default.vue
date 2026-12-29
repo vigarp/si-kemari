@@ -20,5 +20,7 @@ onMounted(async () => {
         SI-KEMARI — Portal Akademik &amp; Manajemen Kelas Multi-Semester
       </div>
     </footer>
+
+    <LayoutBackToTop />
   </div>
 </template>
