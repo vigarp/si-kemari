@@ -439,11 +439,12 @@ onMounted(async () => {
             @update:override-nim="setOverrideNim"
           />
 
-          <TelemetriActivityChart :activity="dailyActivity" />
+          <TelemetriActivityChart :activity="dailyActivity" :forum-locked="isForumLocked" />
 
           <TelemetriClassTable
             v-if="classStats.totalStudents > 0"
             :stats="classStats"
+            :forum-locked="isForumLocked"
           />
         </template>
       </template>

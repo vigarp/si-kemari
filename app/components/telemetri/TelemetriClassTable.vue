@@ -3,7 +3,15 @@ import type { ClassParticipationStats } from '#shared/utils/telemetri-analytics'
 
 const props = defineProps<{
   stats: ClassParticipationStats
+  forumLocked?: boolean
 }>()
+
+const isDataUnavailableDueToLock = computed(
+  () =>
+    Boolean(props.forumLocked) &&
+    props.stats.eligibleCount === 0 &&
+    props.stats.partialCount === 0,
+)
 
 const searchQuery = ref('')
 const statusFilter = ref<'all' | 'remind' | 'eligible'>('all')
@@ -21,7 +29,17 @@ const filteredStudents = computed(() => {
 
 <template>
   <UCard>
-    <div class="space-y-4">
+    <div v-if="isDataUnavailableDueToLock" class="py-8 text-center space-y-2 max-w-md mx-auto">
+      <UIcon name="i-lucide-lock" class="w-6 h-6 mx-auto text-slate-400" />
+      <h2 class="text-sm font-bold text-slate-800 dark:text-slate-200">
+        Data Keaktifan Kelas Tidak Tersedia
+      </h2>
+      <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+        Data keaktifan tidak tersedia karena forum diskusi sudah dikunci oleh dosen sehingga balasan tidak dapat dipindai dari LMS Mentari.
+      </p>
+    </div>
+
+    <div v-else class="space-y-4">
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div class="rounded-lg border border-slate-200 dark:border-slate-800 p-3.5 space-y-1">
           <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">

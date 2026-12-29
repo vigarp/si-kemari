@@ -214,7 +214,11 @@ watch(
             Rincian Per Topik
           </div>
           <p v-if="topicEntries.length === 0" class="text-xs text-slate-500">
-            Belum ada balasan tercatat.
+            {{
+              forumLocked
+                ? 'Data topik tidak tersedia karena forum sudah dikunci.'
+                : 'Belum ada balasan tercatat.'
+            }}
           </p>
           <div v-else class="space-y-1.5">
             <div

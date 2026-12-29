@@ -3,6 +3,7 @@ import type { DailyReplyActivity } from '#shared/utils/telemetri-analytics'
 
 defineProps<{
   activity: DailyReplyActivity
+  forumLocked?: boolean
 }>()
 </script>
 
@@ -34,9 +35,19 @@ defineProps<{
         </div>
       </div>
 
-      <p v-if="activity.days.length === 0" class="text-xs text-slate-500 py-6 text-center">
-        Belum ada data waktu balasan untuk ditampilkan.
-      </p>
+      <div v-if="activity.days.length === 0" class="py-6 text-center space-y-1.5">
+        <UIcon
+          :name="forumLocked ? 'i-lucide-lock' : 'i-lucide-bar-chart-3'"
+          class="w-5 h-5 mx-auto text-slate-400"
+        />
+        <p class="text-xs text-slate-500 dark:text-slate-400">
+          {{
+            forumLocked
+              ? 'Data aktivitas reply tidak tersedia karena forum diskusi sudah dikunci oleh dosen.'
+              : 'Belum ada data waktu balasan untuk ditampilkan.'
+          }}
+        </p>
+      </div>
 
       <div v-else class="overflow-x-auto pb-1">
         <div class="flex items-end justify-around gap-3 sm:gap-5 min-w-max sm:min-w-0 pt-6 border-b border-slate-200 dark:border-slate-800 pb-2 px-2">
