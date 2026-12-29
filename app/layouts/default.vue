@@ -3,11 +3,10 @@ const { fetchMe } = useAuth()
 const { selectedClass, fetchContext } = useAcademicContext()
 const currentYear = new Date().getFullYear()
 
+const titleTemplate = computed(() => `${selectedClass.value?.code ?? 'SI-KEMARI'} — %s`)
+
 useHead({
-  titleTemplate: (pageTitle) => {
-    const prefix = selectedClass.value?.code ?? 'SI-KEMARI'
-    return pageTitle ? `${prefix} — ${pageTitle}` : `${prefix} — Portal Akademik`
-  },
+  titleTemplate,
 })
 
 onMounted(async () => {
