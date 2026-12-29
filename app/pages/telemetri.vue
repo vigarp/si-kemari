@@ -89,6 +89,14 @@ const moduleTabs = computed(() => [
   { key: 'kuesioner' as const, label: 'Kuesioner', icon: 'i-lucide-file-check', item: moduleStatuses.value.kuesioner },
 ])
 
+const isForumLocked = computed(() => getModuleMeta(moduleStatuses.value.forum).label === 'Terkunci')
+
+const isMeetingCompletedByStudent = computed(
+  () =>
+    getModuleMeta(moduleStatuses.value.postTest).label === 'Selesai' &&
+    getModuleMeta(moduleStatuses.value.kuesioner).label === 'Selesai',
+)
+
 const activeModuleTabData = computed(() =>
   moduleTabs.value.find((tab) => tab.key === activeModuleTab.value) ?? moduleTabs.value[1]!,
 )
@@ -373,7 +381,12 @@ onMounted(async () => {
             </div>
 
             <div v-else-if="forumTopics.length === 0" class="text-xs text-slate-500 py-2">
-              {{ moduleStatuses.forum?.warningAlert || 'Belum ada topik diskusi pada pertemuan ini.' }}
+              <span v-if="isForumLocked && isMeetingCompletedByStudent">
+                Forum diskusi telah dikunci oleh dosen. Pertemuan ini sudah tuntas (Post-Test &amp; Kuesioner Selesai).
+              </span>
+              <span v-else>
+                {{ moduleStatuses.forum?.warningAlert || 'Belum ada topik diskusi pada pertemuan ini.' }}
+              </span>
             </div>
 
             <div v-else class="space-y-3">
@@ -421,6 +434,8 @@ onMounted(async () => {
             :user-name="userName"
             :active-nim="activeNim"
             :override-nim="overrideNim"
+            :meeting-completed="isMeetingCompletedByStudent && !overrideNim"
+            :forum-locked="isForumLocked"
             @update:override-nim="setOverrideNim"
           />
 

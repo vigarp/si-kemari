@@ -10,6 +10,8 @@ const props = defineProps<{
   userName: string
   activeNim: string
   overrideNim: string
+  meetingCompleted?: boolean
+  forumLocked?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -27,7 +29,58 @@ const visibleThreads = computed(() => {
   return props.stats.threads.filter((t) => t.topicJudul === activeTopicFilter.value)
 })
 
-const progressPercent = computed(() => Math.min(100, (props.stats.myReplyCount / 2) * 100))
+const isMeetingSettled = computed(
+  () => !props.stats.isEligible && Boolean(props.meetingCompleted) && props.stats.myReplyCount === 0,
+)
+
+const eligibilityState = computed<{
+  label: string
+  color: 'success' | 'warning' | 'neutral'
+  icon: string
+  cardClass: string
+  description: string
+}>(() => {
+  if (props.stats.isEligible) {
+    return {
+      label: 'Memenuhi Syarat',
+      color: 'success',
+      icon: 'i-lucide-check-circle-2',
+      cardClass: 'border-emerald-500/40 bg-emerald-50/50 dark:bg-emerald-950/20',
+      description: 'Minimal 2x reply tercapai. Anda berhak mengikuti post-test & kuesioner.',
+    }
+  }
+  if (props.meetingCompleted) {
+    const suffix = props.forumLocked ? ' Forum telah dikunci oleh dosen.' : ''
+    return {
+      label: 'Pertemuan Selesai',
+      color: 'success',
+      icon: 'i-lucide-check-circle-2',
+      cardClass: 'border-emerald-500/40 bg-emerald-50/50 dark:bg-emerald-950/20',
+      description: `Post-Test & Kuesioner sudah selesai.${suffix}`,
+    }
+  }
+  if (props.forumLocked) {
+    return {
+      label: 'Forum Terkunci',
+      color: 'neutral',
+      icon: 'i-lucide-lock',
+      cardClass: 'border-slate-300 dark:border-slate-700 bg-slate-100/50 dark:bg-slate-900/40',
+      description: 'Forum diskusi belum dibuka atau telah dikunci oleh dosen.',
+    }
+  }
+  return {
+    label: 'Belum Memenuhi',
+    color: 'warning',
+    icon: 'i-lucide-clock',
+    cardClass: 'border-amber-500/40 bg-amber-50/50 dark:bg-amber-950/20',
+    description: 'Kirim minimal 2 balasan forum untuk memenuhi syarat presensi.',
+  }
+})
+
+const progressPercent = computed(() => {
+  if (props.meetingCompleted) return 100
+  return Math.min(100, (props.stats.myReplyCount / 2) * 100)
+})
 
 function openNimEditor(): void {
   nimDraft.value = props.activeNim
@@ -117,29 +170,21 @@ watch(
       <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
         <div
           class="rounded-lg border p-3.5 space-y-1.5"
-          :class="
-            stats.isEligible
-              ? 'border-emerald-500/40 bg-emerald-50/50 dark:bg-emerald-950/20'
-              : 'border-amber-500/40 bg-amber-50/50 dark:bg-amber-950/20'
-          "
+          :class="eligibilityState.cardClass"
         >
           <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
             Status Kelayakan
           </div>
           <UBadge
-            :color="stats.isEligible ? 'success' : 'warning'"
+            :color="eligibilityState.color"
             variant="subtle"
             size="sm"
-            :icon="stats.isEligible ? 'i-lucide-check-circle-2' : 'i-lucide-clock'"
+            :icon="eligibilityState.icon"
           >
-            {{ stats.isEligible ? 'Memenuhi Syarat' : 'Belum Memenuhi' }}
+            {{ eligibilityState.label }}
           </UBadge>
           <p class="text-xs text-slate-600 dark:text-slate-400">
-            {{
-              stats.isEligible
-                ? 'Minimal 2x reply tercapai. Anda berhak mengikuti post-test & kuesioner.'
-                : 'Kirim minimal 2 balasan forum untuk memenuhi syarat presensi.'
-            }}
+            {{ eligibilityState.description }}
           </p>
         </div>
 
@@ -147,14 +192,18 @@ watch(
           <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
             Total Balasan Anda
           </div>
-          <div class="flex items-baseline gap-1.5">
+          <div v-if="isMeetingSettled" class="flex items-baseline gap-1.5">
+            <span class="text-2xl font-bold text-emerald-600 dark:text-emerald-400">Tuntas</span>
+            <span class="text-xs text-slate-500 dark:text-slate-400">Post-Test &amp; Kuesioner selesai</span>
+          </div>
+          <div v-else class="flex items-baseline gap-1.5">
             <span class="text-2xl font-bold tabular-nums">{{ stats.myReplyCount }}</span>
             <span class="text-xs text-slate-500 dark:text-slate-400">/ 2x target minimum</span>
           </div>
           <div class="h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
             <div
               class="h-full rounded-full transition-all"
-              :class="stats.isEligible ? 'bg-emerald-500' : 'bg-amber-500'"
+              :class="stats.isEligible || meetingCompleted ? 'bg-emerald-500' : 'bg-amber-500'"
               :style="{ width: `${progressPercent}%` }"
             />
           </div>
@@ -213,7 +262,12 @@ watch(
         </div>
 
         <p v-if="visibleThreads.length === 0" class="text-xs text-slate-500 dark:text-slate-400 py-3">
-          Belum ada balasan forum tercatat untuk NIM {{ activeNim || '-' }} pada pertemuan ini.
+          <span v-if="meetingCompleted && forumLocked">
+            Riwayat balasan tidak tersedia karena forum telah dikunci oleh dosen, namun pertemuan ini sudah tercatat selesai (Post-Test &amp; Kuesioner Selesai).
+          </span>
+          <span v-else>
+            Belum ada balasan forum tercatat untuk NIM {{ activeNim || '-' }} pada pertemuan ini.
+          </span>
         </p>
 
         <div v-else class="space-y-3">
