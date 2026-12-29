@@ -54,7 +54,7 @@ defineProps<{
           <div
             v-for="day in activity.days"
             :key="day.dateKey"
-            class="flex flex-col items-center gap-1.5 min-w-[3.25rem]"
+            class="flex flex-col items-center gap-1.5 min-w-13"
           >
             <span class="text-xs font-semibold tabular-nums text-slate-700 dark:text-slate-200">
               {{ day.total }}
@@ -85,7 +85,7 @@ defineProps<{
           <div
             v-for="day in activity.days"
             :key="`${day.dateKey}-label`"
-            class="flex flex-col items-center text-[11px] leading-tight text-slate-500 dark:text-slate-400 min-w-[3.25rem]"
+            class="flex flex-col items-center text-[11px] leading-tight text-slate-500 dark:text-slate-400 min-w-13"
           >
             <span>{{ day.dayLabel }}</span>
             <span class="tabular-nums">{{ day.dayNumber }}</span>

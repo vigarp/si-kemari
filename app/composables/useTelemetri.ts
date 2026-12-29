@@ -366,6 +366,40 @@ export function useTelemetri() {
     }
   }
 
+  async function fetchForumTopicsAndReplies(
+    forumId: string | number,
+  ): Promise<{ topics: MentariTopic[]; replies: MentariReply[] }> {
+    const topicsRes = await apiFetch<{ topics?: MentariTopic[]; data?: MentariTopic[] }>(
+      `forum/topic/${forumId}`,
+    )
+    const topics = topicsRes.topics ?? topicsRes.data ?? []
+    const replies: MentariReply[] = []
+
+    for (const topic of topics) {
+      const replyRes = await apiFetch<{ data?: MentariReply[] }>(`forum/reply/${topic.id}`)
+      for (const r of replyRes.data ?? []) {
+        replies.push({
+          ...r,
+          _topicId: topic.id,
+          _topicJudul: topic.judul ?? 'Diskusi',
+        })
+      }
+    }
+
+    return { topics, replies }
+  }
+
+  function applyCachedForumScan(cacheKey: string): boolean {
+    const cached = forumScanCache.get(cacheKey)
+    if (!cached) return false
+    courseDetail.value = cached.detail
+    forumTopics.value = cached.topics
+    topicReplies.value = cached.replies
+    statusMessage.value = cached.status
+    isFromCache.value = true
+    return true
+  }
+
   async function scanForumDetails(forceRefresh = false): Promise<void> {
     const targetCourse = selectedCourseKode.value
     const meetingNo = selectedPertemuanNum.value
@@ -373,22 +407,14 @@ export function useTelemetri() {
     error.value = null
 
     const cacheKey = getScanKey(targetCourse, meetingNo)
-    const cached = !forceRefresh ? forumScanCache.get(cacheKey) : undefined
-    if (cached) {
-      courseDetail.value = cached.detail
-      forumTopics.value = cached.topics
-      topicReplies.value = cached.replies
-      statusMessage.value = cached.status
-      isFromCache.value = true
-      return
-    }
+    if (!forceRefresh && applyCachedForumScan(cacheKey)) return
 
     const scanSeq = ++latestScanSeq
     scanningForum.value = true
     isFromCache.value = false
     statusMessage.value = 'Memeriksa topik forum...'
     try {
-      if (!courseDetail.value || courseDetail.value.kode_course !== targetCourse || forceRefresh) {
+      if (courseDetail.value?.kode_course !== targetCourse || forceRefresh) {
         await loadCourseDetail(forceRefresh)
         if (error.value || scanSeq !== latestScanSeq) return
       }
@@ -402,24 +428,9 @@ export function useTelemetri() {
         return
       }
 
-      const topicsRes = await apiFetch<{ topics?: MentariTopic[]; data?: MentariTopic[] }>(
-        `forum/topic/${forum.id}`,
-      )
-      const topics = topicsRes.topics ?? topicsRes.data ?? []
-      const replies: MentariReply[] = []
-
-      for (const topic of topics) {
-        const replyRes = await apiFetch<{ data?: MentariReply[] }>(`forum/reply/${topic.id}`)
-        for (const r of replyRes.data ?? []) {
-          replies.push({
-            ...r,
-            _topicId: topic.id,
-            _topicJudul: topic.judul ?? 'Diskusi',
-          })
-        }
-      }
-
+      const { topics, replies } = await fetchForumTopicsAndReplies(forum.id)
       if (scanSeq !== latestScanSeq) return
+
       forumTopics.value = topics
       topicReplies.value = replies
       statusMessage.value = `Ditemukan ${topics.length} topik dan ${replies.length} balasan.`

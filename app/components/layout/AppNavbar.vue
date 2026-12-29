@@ -92,7 +92,7 @@ onBeforeUnmount(() => {
 
 <template>
   <header class="sticky top-0 z-50 w-full bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 transition-colors">
-    <div class="h-14 w-full max-w-[1140px] mx-auto px-3.5 sm:px-6 flex items-center justify-between gap-2">
+    <div class="h-14 w-full max-w-285 mx-auto px-3.5 sm:px-6 flex items-center justify-between gap-2">
       <!-- Brand / Dynamic Class Identity -->
       <NuxtLink
         to="/"
@@ -124,7 +124,7 @@ onBeforeUnmount(() => {
             :class="isAdmin ? 'text-primary-600 dark:text-primary-400' : 'text-slate-500 dark:text-slate-400'"
             aria-hidden="true"
           />
-          <span class="max-w-[110px] truncate">{{ firstName }}</span>
+          <span class="max-w-27.5 truncate">{{ firstName }}</span>
         </NuxtLink>
 
         <!-- Telemetri Quick Link -->
@@ -191,6 +191,7 @@ onBeforeUnmount(() => {
               v-if="semesterOptions.length > 0"
               class="px-3 py-2 border-b border-slate-200 dark:border-slate-800 mb-1 space-y-1.5"
               @click.stop
+              @keydown.stop
             >
               <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                 Konteks Kelas

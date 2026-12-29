@@ -73,7 +73,7 @@ describe('server/database/seed-demo', () => {
     expect(second.agendas).toBe(0)
     expect(second.calendarEvents).toBe(0)
     expect(await db.select().from(agendas)).toHaveLength(20)
-    expect((await db.select().from(academicCalendar)).length).toBe(first.calendarEvents)
+    expect(await db.select().from(academicCalendar)).toHaveLength(first.calendarEvents)
     expect(await db.select().from(users)).toHaveLength(20)
 
     client.close()
