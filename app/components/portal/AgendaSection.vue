@@ -77,11 +77,22 @@ function getStatusMeta(weekCode: string): { label: string; color: 'success' | 'w
         <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
           <div class="space-y-1">
             <div class="flex flex-wrap items-center gap-1.5">
-              <UBadge :color="getStatusMeta(item.weekCode).color" variant="subtle" size="xs">
+              <UBadge
+                :color="getStatusMeta(item.weekCode).color"
+                variant="subtle"
+                size="md"
+                class="font-semibold"
+              >
                 {{ getPekanLabel(item.weekCode) }} · {{ getStatusMeta(item.weekCode).label }}
               </UBadge>
-              <UBadge v-if="item.meetingNo" color="neutral" variant="outline" size="xs">
-                Pert. {{ item.meetingNo }}
+              <UBadge
+                v-if="item.meetingNo"
+                color="neutral"
+                variant="outline"
+                size="md"
+                class="font-medium"
+              >
+                Pertemuan {{ item.meetingNo }}
               </UBadge>
               <span class="text-xs font-medium text-primary-600 dark:text-primary-400">
                 {{ item.courseNameSnapshot }}
@@ -98,7 +109,7 @@ function getStatusMeta(weekCode: string): { label: string; color: 'success' | 'w
           <UBadge
             :color="item.deadlineType === 'datetime' ? 'error' : item.deadlineType === 'date_only' ? 'warning' : 'success'"
             variant="soft"
-            size="xs"
+            size="md"
             class="shrink-0"
           >
             {{ formatDeadline(item) }}
