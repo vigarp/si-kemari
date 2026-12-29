@@ -4,7 +4,7 @@ definePageMeta({
 })
 
 useHead({
-  title: 'Zona Pengurus — SI-KEMARI',
+  title: 'Zona Pengurus',
 })
 
 const { user } = useAuth()

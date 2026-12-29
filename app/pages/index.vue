@@ -1,6 +1,6 @@
 <script setup lang="ts">
 useHead({
-  title: 'SI-KEMARI — Portal Akademik & Manajemen Kelas',
+  title: 'Portal Akademik',
 })
 
 const { selectedClassId, selectedSemesterId, fetchContext } = useAcademicContext()

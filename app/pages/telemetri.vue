@@ -3,7 +3,7 @@ import { stripHtmlToPlainText } from '#shared/utils/html-text'
 import type { MentariSubSection } from '~/composables/useTelemetri'
 
 useHead({
-  title: 'Telemetri Mentari — SI-KEMARI',
+  title: 'Telemetri Mentari',
 })
 
 type ModuleTabKey = 'preTest' | 'forum' | 'postTest' | 'kuesioner'

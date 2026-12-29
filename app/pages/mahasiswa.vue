@@ -7,7 +7,7 @@ definePageMeta({
 })
 
 useHead({
-  title: 'Portal Mahasiswa — SI-KEMARI',
+  title: 'Portal Mahasiswa',
 })
 
 interface PersonalSessionEntry {

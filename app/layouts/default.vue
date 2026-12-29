@@ -3,6 +3,13 @@ const { fetchMe } = useAuth()
 const { selectedClass, fetchContext } = useAcademicContext()
 const currentYear = new Date().getFullYear()
 
+useHead({
+  titleTemplate: (pageTitle) => {
+    const prefix = selectedClass.value?.code ?? 'SI-KEMARI'
+    return pageTitle ? `${prefix} — ${pageTitle}` : `${prefix} — Portal Akademik`
+  },
+})
+
 onMounted(async () => {
   await Promise.all([fetchMe(), fetchContext()])
 })

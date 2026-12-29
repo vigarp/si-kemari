@@ -1,6 +1,6 @@
 <script setup lang="ts">
 useHead({
-  title: 'Masuk — SI-KEMARI',
+  title: 'Masuk',
 })
 
 const route = useRoute()

@@ -8,7 +8,7 @@ definePageMeta({
 })
 
 useHead({
-  title: 'm-hadir Presensi — SI-KEMARI',
+  title: 'm-hadir Presensi',
 })
 
 const { selectedClass, selectedClassId, fetchContext } = useAcademicContext()
