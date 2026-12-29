@@ -140,12 +140,77 @@ async function handleSeed(client, db, bootstrap, target, args) {
   writeLine(`Seed sife003    : selesai (semester=${result.semesterId}, class=${result.classId})`)
 }
 
+function ensureRemoteFlag(target, args, commandName) {
+  if (target.isRemote && !args.includes('--force-remote')) {
+    process.stderr.write(
+      `Dibatalkan demi keamanan. Target: ${target.label}\n` +
+        `Jalankan ulang dengan flag eksplisit:\n` +
+        `  npm run ${commandName} -- --force-remote\n`,
+    )
+    process.exitCode = 1
+    return false
+  }
+  return true
+}
+
+async function handleSeedDemo(client, db, bootstrap, seedDemo, target, args) {
+  if (!ensureRemoteFlag(target, args, 'db:seed:demo')) return
+
+  writeLine(`Menyiapkan skema & data simulasi di: ${target.label}...`)
+  await bootstrap.ensureDatabaseTables(client)
+  const adminCreated = await bootstrap.seedDefaultAdmin(db)
+  const summary = await seedDemo.seedDemoData(db)
+
+  writeLine(`Admin default   : ${adminCreated ? 'dibuat' : 'sudah ada / dilewati'}`)
+  writeLine('Seed simulasi   : selesai')
+  writeLine(`  - semesters          : ${summary.semesters}`)
+  writeLine(`  - classes            : ${summary.classes}`)
+  writeLine(`  - lecturers          : ${summary.lecturers}`)
+  writeLine(`  - courses            : ${summary.courses}`)
+  writeLine(`  - schedule_weeks     : ${summary.scheduleWeeks}`)
+  writeLine(`  - schedule_items     : ${summary.scheduleItems}`)
+  writeLine(`  - agendas            : ${summary.agendas}`)
+  writeLine(`  - academic_calendar  : ${summary.calendarEvents}`)
+  writeLine(`  - users              : ${summary.users}`)
+  writeLine(`  - class_members      : ${summary.classMembers}`)
+  writeLine(`  - attendance_sessions: ${summary.attendanceSessions}`)
+  writeLine(`  - attendance_records : ${summary.attendanceRecords}`)
+  writeLine('')
+  writeLine(`Akun demo       : pengurus_demo / ${seedDemo.DEMO_DEFAULT_PASSWORD} (pengurus)`)
+  writeLine(`                  241011700001 / ${seedDemo.DEMO_DEFAULT_PASSWORD} (mahasiswa)`)
+  writeLine(`Hapus simulasi  : npm run db:clean:demo${target.isRemote ? ' -- --force-remote' : ''}`)
+}
+
+async function handleCleanDemo(client, db, bootstrap, seedDemo, target, args) {
+  if (!ensureRemoteFlag(target, args, 'db:clean:demo')) return
+
+  writeLine(`Menghapus data simulasi (prefix "demo-") di: ${target.label}...`)
+  await bootstrap.ensureDatabaseTables(client)
+  const removed = await seedDemo.cleanDemoData(db)
+
+  writeLine('Data simulasi dihapus:')
+  writeLine(`  - semesters          : ${removed.semesters}`)
+  writeLine(`  - classes            : ${removed.classes}`)
+  writeLine(`  - lecturers          : ${removed.lecturers}`)
+  writeLine(`  - courses            : ${removed.courses}`)
+  writeLine(`  - schedule_weeks     : ${removed.scheduleWeeks}`)
+  writeLine(`  - schedule_items     : ${removed.scheduleItems}`)
+  writeLine(`  - agendas            : ${removed.agendas}`)
+  writeLine(`  - academic_calendar  : ${removed.calendarEvents}`)
+  writeLine(`  - users              : ${removed.users}`)
+  writeLine(`  - class_members      : ${removed.classMembers}`)
+  writeLine(`  - attendance_sessions: ${removed.attendanceSessions}`)
+  writeLine(`  - attendance_records : ${removed.attendanceRecords}`)
+}
+
 async function main() {
   loadDotEnv()
   const [command = 'check', ...args] = process.argv.slice(2)
 
-  if (!['check', 'reset', 'seed'].includes(command)) {
-    process.stderr.write(`Perintah tidak dikenal: "${command}". Gunakan: check | reset | seed\n`)
+  if (!['check', 'reset', 'seed', 'seed-demo', 'clean-demo'].includes(command)) {
+    process.stderr.write(
+      `Perintah tidak dikenal: "${command}". Gunakan: check | reset | seed | seed-demo | clean-demo\n`,
+    )
     process.exitCode = 1
     return
   }
@@ -158,6 +223,7 @@ async function main() {
 
   const clientMod = await jiti.import(resolve(process.cwd(), 'server/database/client.ts'))
   const bootstrap = await jiti.import(resolve(process.cwd(), 'server/database/bootstrap.ts'))
+  const seedDemo = await jiti.import(resolve(process.cwd(), 'server/database/seed-demo.ts'))
 
   const target = describeTarget()
   const client = clientMod.getLibsqlClient()
@@ -168,6 +234,10 @@ async function main() {
       await handleCheck(client, target)
     } else if (command === 'reset') {
       await handleReset(client, db, bootstrap, target, args)
+    } else if (command === 'seed-demo') {
+      await handleSeedDemo(client, db, bootstrap, seedDemo, target, args)
+    } else if (command === 'clean-demo') {
+      await handleCleanDemo(client, db, bootstrap, seedDemo, target, args)
     } else {
       await handleSeed(client, db, bootstrap, target, args)
     }

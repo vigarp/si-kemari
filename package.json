@@ -17,7 +17,9 @@
     "db:push": "drizzle-kit push",
     "db:check": "node scripts/db-cli.mjs check",
     "db:reset": "node scripts/db-cli.mjs reset",
-    "db:seed": "node scripts/db-cli.mjs seed"
+    "db:seed": "node scripts/db-cli.mjs seed",
+    "db:seed:demo": "node scripts/db-cli.mjs seed-demo",
+    "db:clean:demo": "node scripts/db-cli.mjs clean-demo"
   },
   "dependencies": {
     "@fullcalendar/core": "^6.1.21",
