@@ -7,7 +7,7 @@ export default defineNuxtConfig({
     compatibilityVersion: 4,
   },
 
-  modules: ['@nuxt/ui', '@nuxt/eslint', '@vite-pwa/nuxt'],
+  modules: ['@nuxt/ui', '@nuxt/eslint', '@vite-pwa/nuxt', '@vercel/speed-insights/nuxt'],
 
   css: ['~/assets/css/main.css'],
 
