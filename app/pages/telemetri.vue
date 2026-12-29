@@ -174,7 +174,7 @@ onMounted(async () => {
         <div class="space-y-1">
           <div class="flex items-center gap-2 flex-wrap">
             <h1 class="text-xl font-bold tracking-tight">Telemetri Mentari</h1>
-            <UBadge v-if="hasToken && userNim" color="primary" variant="subtle" size="xs">
+            <UBadge v-if="hasToken && userNim" color="primary" variant="subtle" size="md" class="font-semibold">
               {{ userNim }}{{ userName ? ` · ${userName}` : '' }}
             </UBadge>
             <UBadge v-if="isFromCache" color="neutral" variant="outline" size="xs">
