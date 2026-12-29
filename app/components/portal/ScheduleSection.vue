@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import type { ScheduleItem, ScheduleMode } from '#shared/types/domain'
+import type { ScheduleItem } from '#shared/types/domain'
 import { buildLmsUrl, buildPresensiUrl } from '#shared/utils/week'
+import { formatIndonesianDate } from '#shared/utils/whatsapp-formatter'
 
 const { selectedClass, selectedSemester } = useAcademicContext()
 const { isAdmin } = useAuth()
@@ -15,12 +16,42 @@ const {
 } = usePortalData()
 const { hydrate, markVisited, isButtonLastVisited, isCourseLastVisited } = useLastVisited()
 
-const modeFilter = ref<'all' | ScheduleMode>('all')
+const daringDateRange = computed(() => {
+  const start = currentWeek.value?.daringStartDate
+  const end = currentWeek.value?.daringEndDate
+  if (!start || !end) return ''
+  return `${formatIndonesianDate(start)} – ${formatIndonesianDate(end)}`
+})
 
-const filteredItems = computed<ScheduleItem[]>(() => {
+const scheduleColumns = computed(() => {
   const items = currentWeek.value?.items ?? []
-  if (modeFilter.value === 'all') return items
-  return items.filter((item) => item.mode === modeFilter.value)
+  const daringItems = items.filter((item) => item.mode === 'daring')
+  const luringItems = items.filter((item) => item.mode === 'luring')
+
+  return [
+    {
+      key: 'daring' as const,
+      title: 'MENTARI (ONLINE)',
+      subtitle: daringDateRange.value,
+      icon: 'i-lucide-sun',
+      iconClass: 'text-amber-500',
+      badgeColor: 'warning' as const,
+      countLabel: `${daringItems.length} Matkul`,
+      emptyText: 'Tidak ada perkuliahan daring pada pekan ini.',
+      items: daringItems,
+    },
+    {
+      key: 'luring' as const,
+      title: 'TATAP MUKA DI KELAS',
+      subtitle: currentWeek.value?.luringDate ?? '',
+      icon: 'i-lucide-graduation-cap',
+      iconClass: 'text-blue-500',
+      badgeColor: 'info' as const,
+      countLabel: `${luringItems.length} Sesi`,
+      emptyText: 'Tidak ada jadwal tatap muka pada pekan ini.',
+      items: luringItems,
+    },
+  ]
 })
 
 const semesterCode = computed(() => selectedSemester.value?.code ?? '20261')
@@ -51,12 +82,7 @@ onMounted(() => {
         <h2 class="text-lg font-bold tracking-tight">Jadwal Perkuliahan</h2>
         <p v-if="currentWeek" class="text-xs text-slate-600 dark:text-slate-400">
           {{ currentWeek.label }}
-          <span v-if="currentWeek.daringStartDate && currentWeek.daringEndDate">
-            · Daring: {{ currentWeek.daringStartDate }} s.d. {{ currentWeek.daringEndDate }}
-          </span>
-          <span v-if="currentWeek.luringDate">
-            · Luring: {{ currentWeek.luringDate }}
-          </span>
+          <span v-if="daringDateRange"> · {{ daringDateRange }}</span>
         </p>
       </div>
 
@@ -82,46 +108,27 @@ onMounted(() => {
       </div>
     </div>
 
-    <div v-if="weeks.length > 0" class="space-y-3">
-      <div class="overflow-x-auto pb-1">
-        <div class="inline-flex items-center gap-1.5 min-w-max">
-          <UButton
-            v-for="(week, idx) in weeks"
-            :key="week.id"
-            size="xs"
-            :color="idx === selectedWeekIndex ? 'primary' : 'neutral'"
-            :variant="idx === selectedWeekIndex ? 'solid' : 'outline'"
-            @click="selectedWeekIndex = idx"
-          >
-            {{ week.weekCode }}
-            <span
-              v-if="idx === activeWeekInfo.detectedIndex"
-              class="ml-1 inline-block w-1.5 h-1.5 rounded-full bg-emerald-400"
-              aria-label="Pekan aktif"
-            />
-          </UButton>
-        </div>
-      </div>
-
-      <div class="flex items-center gap-1.5">
+    <div v-if="weeks.length > 0" class="overflow-x-auto pb-1">
+      <div class="inline-flex items-center gap-1.5 min-w-max">
         <UButton
-          v-for="opt in ([
-            { value: 'all', label: 'Semua' },
-            { value: 'daring', label: 'Daring' },
-            { value: 'luring', label: 'Luring' },
-          ] as const)"
-          :key="opt.value"
+          v-for="(week, idx) in weeks"
+          :key="week.id"
           size="xs"
-          :color="modeFilter === opt.value ? 'primary' : 'neutral'"
-          :variant="modeFilter === opt.value ? 'soft' : 'ghost'"
-          @click="modeFilter = opt.value"
+          :color="idx === selectedWeekIndex ? 'primary' : 'neutral'"
+          :variant="idx === selectedWeekIndex ? 'solid' : 'outline'"
+          @click="selectedWeekIndex = idx"
         >
-          {{ opt.label }}
+          {{ week.weekCode }}
+          <span
+            v-if="idx === activeWeekInfo.detectedIndex"
+            class="ml-1 inline-block w-1.5 h-1.5 rounded-full bg-emerald-400"
+            aria-label="Pekan aktif"
+          />
         </UButton>
       </div>
     </div>
 
-    <div v-if="loading" class="grid grid-cols-1 md:grid-cols-2 gap-3">
+    <div v-if="loading" class="grid grid-cols-1 lg:grid-cols-2 gap-3">
       <USkeleton v-for="n in 4" :key="n" class="h-36 rounded-lg" />
     </div>
 
@@ -137,94 +144,121 @@ onMounted(() => {
       </div>
     </UCard>
 
-    <UCard v-else-if="filteredItems.length === 0" class="text-center py-6">
-      <p class="text-sm text-slate-600 dark:text-slate-400">
-        Tidak ada jadwal {{ modeFilter !== 'all' ? modeFilter : '' }} pada pekan ini.
-      </p>
-    </UCard>
-
-    <div v-else class="grid grid-cols-1 md:grid-cols-2 gap-3">
-      <UCard
-        v-for="item in filteredItems"
-        :key="item.id"
-        :class="[
-          'transition-shadow',
-          currentWeek && isCourseLastVisited(item.courseId, currentWeek.weekCode)
-            ? 'ring-2 ring-primary-500/60'
-            : '',
-        ]"
-      >
-        <div class="flex flex-col h-full justify-between gap-3">
-          <div class="space-y-2">
-            <div class="flex items-start justify-between gap-2">
-              <div class="flex flex-wrap items-center gap-1.5">
-                <UBadge
-                  :color="item.mode === 'luring' ? 'info' : 'warning'"
-                  variant="subtle"
-                  size="xs"
-                >
-                  {{ item.mode === 'luring' ? 'Tatap Muka' : 'Daring (Mentari)' }}
-                </UBadge>
-                <UBadge v-if="item.meetings.length" color="neutral" variant="soft" size="xs">
-                  Pert. {{ item.meetings.join(', ') }}
-                </UBadge>
-                <UBadge v-if="item.sks" color="neutral" variant="outline" size="xs">
-                  {{ item.sks }} SKS
-                </UBadge>
+    <div
+      v-else
+      class="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 overflow-hidden"
+    >
+      <div class="grid grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-slate-200 dark:divide-slate-800">
+        <div
+          v-for="col in scheduleColumns"
+          :key="col.key"
+          class="p-4 sm:p-5 space-y-4"
+        >
+          <div class="flex items-start justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800">
+            <div class="space-y-0.5 min-w-0">
+              <div class="flex items-center gap-1.5">
+                <UIcon :name="col.icon" :class="['w-4 h-4 shrink-0', col.iconClass]" />
+                <h3 class="text-xs font-bold tracking-wider uppercase text-slate-700 dark:text-slate-200">
+                  {{ col.title }}
+                </h3>
               </div>
-              <span v-if="item.courseCode" class="text-[11px] font-mono text-slate-500">
-                {{ item.courseCode }}
-              </span>
+              <p v-if="col.subtitle" class="text-xs text-slate-500 dark:text-slate-400">
+                {{ col.subtitle }}
+              </p>
             </div>
 
-            <h3 class="font-semibold text-sm leading-snug">
-              {{ item.courseName ?? 'Mata Kuliah' }}
-            </h3>
-
-            <div class="space-y-0.5 text-xs text-slate-600 dark:text-slate-400">
-              <p v-if="item.lecturerName">{{ item.lecturerName }}</p>
-              <p v-if="item.timeSlot" class="tabular-nums">{{ item.timeSlot }} WIB</p>
-            </div>
+            <UBadge :color="col.badgeColor" variant="subtle" size="sm" class="shrink-0 rounded-full">
+              {{ col.countLabel }}
+            </UBadge>
           </div>
 
-          <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
-            <UButton
-              :to="getLmsLink(item)"
-              target="_blank"
-              rel="noopener noreferrer"
-              size="xs"
-              color="warning"
-              variant="soft"
-              icon="i-lucide-external-link"
-              :class="
-                currentWeek && isButtonLastVisited(item.courseId, 'mentari', currentWeek.weekCode)
-                  ? 'ring-2 ring-amber-500'
-                  : ''
-              "
-              @click="onVisit(item, 'mentari')"
+          <p
+            v-if="col.items.length === 0"
+            class="text-xs text-slate-500 dark:text-slate-400 py-6 text-center rounded-lg border border-dashed border-slate-200 dark:border-slate-800"
+          >
+            {{ col.emptyText }}
+          </p>
+
+          <div v-else class="space-y-3">
+            <article
+              v-for="item in col.items"
+              :key="item.id"
+              :class="[
+                'rounded-lg border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 p-3.5 transition-shadow space-y-2.5',
+                currentWeek && isCourseLastVisited(item.courseId, currentWeek.weekCode)
+                  ? 'ring-2 ring-primary-500/60'
+                  : '',
+              ]"
             >
-              Mentari
-            </UButton>
-            <UButton
-              :to="getPresensiLink(item)"
-              target="_blank"
-              rel="noopener noreferrer"
-              size="xs"
-              color="primary"
-              variant="soft"
-              icon="i-lucide-check-square"
-              :class="
-                currentWeek && isButtonLastVisited(item.courseId, 'presensi', currentWeek.weekCode)
-                  ? 'ring-2 ring-primary-500'
-                  : ''
-              "
-              @click="onVisit(item, 'presensi')"
-            >
-              Presensi
-            </UButton>
+              <div class="flex items-start justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <UBadge v-if="item.meetings.length" :color="col.badgeColor" variant="soft" size="xs">
+                    Pert. {{ item.meetings.join(', ') }}
+                  </UBadge>
+                  <UBadge v-if="item.sks" color="neutral" variant="outline" size="xs">
+                    {{ item.sks }} SKS
+                  </UBadge>
+                </div>
+                <span v-if="item.courseCode" class="text-[11px] font-mono text-slate-500">
+                  {{ item.courseCode }}
+                </span>
+              </div>
+
+              <h4 class="font-semibold text-sm leading-snug text-slate-900 dark:text-slate-100">
+                {{ item.courseName ?? 'Mata Kuliah' }}
+              </h4>
+
+              <div class="space-y-0.5 text-xs text-slate-600 dark:text-slate-400">
+                <p v-if="item.lecturerName" class="flex items-center gap-1.5">
+                  <UIcon name="i-lucide-user" class="w-3.5 h-3.5 shrink-0 opacity-70" />
+                  <span>{{ item.lecturerName }}</span>
+                </p>
+                <p v-if="item.timeSlot" class="flex items-center gap-1.5 tabular-nums">
+                  <UIcon name="i-lucide-clock" class="w-3.5 h-3.5 shrink-0 opacity-70" />
+                  <span>{{ item.timeSlot }} WIB</span>
+                </p>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-200/80 dark:border-slate-800">
+                <UButton
+                  :to="getLmsLink(item)"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  size="xs"
+                  color="warning"
+                  variant="soft"
+                  icon="i-lucide-external-link"
+                  :class="
+                    currentWeek && isButtonLastVisited(item.courseId, 'mentari', currentWeek.weekCode)
+                      ? 'ring-2 ring-amber-500'
+                      : ''
+                  "
+                  @click="onVisit(item, 'mentari')"
+                >
+                  Mentari
+                </UButton>
+                <UButton
+                  :to="getPresensiLink(item)"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  size="xs"
+                  color="primary"
+                  variant="soft"
+                  icon="i-lucide-check-square"
+                  :class="
+                    currentWeek && isButtonLastVisited(item.courseId, 'presensi', currentWeek.weekCode)
+                      ? 'ring-2 ring-primary-500'
+                      : ''
+                  "
+                  @click="onVisit(item, 'presensi')"
+                >
+                  Presensi
+                </UButton>
+              </div>
+            </article>
           </div>
         </div>
-      </UCard>
+      </div>
     </div>
   </section>
 </template>
