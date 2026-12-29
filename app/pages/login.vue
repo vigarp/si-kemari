@@ -10,6 +10,10 @@ const form = reactive({
   username: '',
   password: '',
 })
+const autocompleteAttr = {
+  username: 'username',
+  password: 'current-password',
+} as const
 const turnstileToken = ref('')
 const submitting = ref(false)
 const errorMessage = ref('')
@@ -75,7 +79,7 @@ async function handleSubmit(): Promise<void> {
             v-model="form.username"
             type="text"
             placeholder="Contoh: 251011700310 atau admin"
-            autocomplete="username"
+            :autocomplete="autocompleteAttr.username"
             class="w-full"
           />
         </UFormField>
@@ -85,7 +89,7 @@ async function handleSubmit(): Promise<void> {
             v-model="form.password"
             type="password"
             placeholder="Masukkan kata sandi"
-            autocomplete="current-password"
+            :autocomplete="autocompleteAttr.password"
             class="w-full"
           />
         </UFormField>
