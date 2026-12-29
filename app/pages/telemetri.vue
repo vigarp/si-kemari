@@ -1,15 +1,19 @@
 <script setup lang="ts">
 import { stripHtmlToPlainText } from '#shared/utils/html-text'
-import { formatTimeAgo } from '#shared/utils/time-ago'
+import type { MentariSubSection } from '~/composables/useTelemetri'
 
 useHead({
   title: 'Telemetri Mentari — SI-KEMARI',
 })
 
+type ModuleTabKey = 'preTest' | 'forum' | 'postTest' | 'kuesioner'
+
 const { isAuthenticated } = useAuth()
 const {
   userNim,
   userName,
+  overrideNim,
+  activeNim,
   hasToken,
   courses,
   selectedCourseKode,
@@ -17,7 +21,10 @@ const {
   availableMeetingCount,
   courseDetail,
   moduleStatuses,
+  forumTopics,
+  topicReplies,
   personalStats,
+  dailyActivity,
   classStats,
   loading,
   scanning,
@@ -25,11 +32,11 @@ const {
   error,
   statusMessage,
   isFromCache,
+  setOverrideNim,
   hydrateToken,
   saveToken,
   clearLocalToken,
   loadCourses,
-  loadCourseDetail,
   scanForumDetails,
 } = useTelemetri()
 
@@ -37,8 +44,8 @@ const tokenModalOpen = ref(false)
 const tokenInput = ref('')
 const syncToAccount = ref(true)
 const tokenFeedback = ref('')
-const studentSearch = ref('')
-const statusFilter = ref<'all' | 'eligible' | 'partial' | 'none'>('all')
+const activeModuleTab = ref<ModuleTabKey>('forum')
+const selectedTopicId = ref<string | number | null>(null)
 
 const courseOptions = computed(() =>
   courses.value.map((c) => ({
@@ -54,13 +61,59 @@ const meetingOptions = computed(() =>
   })),
 )
 
-const filteredStudents = computed(() => {
-  const q = studentSearch.value.trim().toLowerCase()
-  return classStats.value.students.filter((s) => {
-    if (statusFilter.value !== 'all' && s.status !== statusFilter.value) return false
-    if (!q) return true
-    return s.nama.toLowerCase().includes(q) || s.nim.toLowerCase().includes(q)
-  })
+const mentariCourseUrl = computed(() => {
+  if (!selectedCourseKode.value) return 'https://mentari.unpam.ac.id/u-courses'
+  return `https://mentari.unpam.ac.id/u-courses/${selectedCourseKode.value}?accord_pertemuan=PERTEMUAN_${selectedPertemuanNum.value}`
+})
+
+function getModuleMeta(item: MentariSubSection | null): {
+  label: string
+  color: 'success' | 'info' | 'warning'
+} {
+  if (!item?.id || item.warningAlert) {
+    return { label: 'Terkunci', color: 'warning' }
+  }
+  const done =
+    item.completion === true ||
+    item.is_completed === true ||
+    item.status?.toLowerCase() === 'completed' ||
+    item.status?.toLowerCase() === 'done'
+  if (done) return { label: 'Selesai', color: 'success' }
+  return { label: 'Aktif', color: 'info' }
+}
+
+const moduleTabs = computed(() => [
+  { key: 'preTest' as const, label: 'Pre-Test', icon: 'i-lucide-help-circle', item: moduleStatuses.value.preTest },
+  { key: 'forum' as const, label: 'Forum Diskusi', icon: 'i-lucide-messages-square', item: moduleStatuses.value.forum },
+  { key: 'postTest' as const, label: 'Post-Test', icon: 'i-lucide-clipboard-check', item: moduleStatuses.value.postTest },
+  { key: 'kuesioner' as const, label: 'Kuesioner', icon: 'i-lucide-file-check', item: moduleStatuses.value.kuesioner },
+])
+
+const activeModuleTabData = computed(() =>
+  moduleTabs.value.find((tab) => tab.key === activeModuleTab.value) ?? moduleTabs.value[1]!,
+)
+
+const topicReplyCounts = computed(() => {
+  const counts = new Map<string, number>()
+  for (const reply of topicReplies.value) {
+    const key = reply._topicId != null ? String(reply._topicId) : reply._topicJudul ?? ''
+    counts.set(key, (counts.get(key) ?? 0) + 1)
+  }
+  return counts
+})
+
+const selectedTopic = computed(() => {
+  if (forumTopics.value.length === 0) return null
+  if (selectedTopicId.value != null) {
+    const match = forumTopics.value.find((t) => String(t.id) === String(selectedTopicId.value))
+    if (match) return match
+  }
+  return forumTopics.value[0]!
+})
+
+const selectedTopicReplyCount = computed(() => {
+  if (!selectedTopic.value) return 0
+  return topicReplyCounts.value.get(String(selectedTopic.value.id)) ?? 0
 })
 
 async function handleSaveToken(): Promise<void> {
@@ -73,6 +126,9 @@ async function handleSaveToken(): Promise<void> {
   tokenInput.value = ''
   tokenModalOpen.value = false
   await loadCourses()
+  if (selectedCourseKode.value) {
+    await scanForumDetails(false)
+  }
 }
 
 function handleClearToken(): void {
@@ -80,10 +136,23 @@ function handleClearToken(): void {
   tokenModalOpen.value = false
 }
 
+watch(forumTopics, (topics) => {
+  selectedTopicId.value = topics[0]?.id ?? null
+})
+
+watch([selectedCourseKode, selectedPertemuanNum], ([kode]) => {
+  if (hasToken.value && kode) {
+    void scanForumDetails(false)
+  }
+})
+
 onMounted(async () => {
   await hydrateToken()
   if (hasToken.value) {
     await loadCourses()
+    if (selectedCourseKode.value) {
+      await scanForumDetails(false)
+    }
   }
 })
 </script>
@@ -163,32 +232,24 @@ onMounted(async () => {
           <div class="sm:col-span-4 flex flex-wrap gap-2">
             <UButton
               size="sm"
-              color="neutral"
-              variant="soft"
-              icon="i-lucide-layers"
-              :loading="scanning"
-              @click="loadCourseDetail(false)"
-            >
-              Muat Modul
-            </UButton>
-            <UButton
-              size="sm"
               color="primary"
-              icon="i-lucide-radar"
-              :loading="scanningForum"
-              @click="scanForumDetails(false)"
-            >
-              Pindai Forum
-            </UButton>
-            <UButton
-              size="sm"
-              color="neutral"
-              variant="ghost"
               icon="i-lucide-refresh-cw"
-              aria-label="Muat ulang tanpa cache"
               :loading="scanning || scanningForum"
               @click="scanForumDetails(true)"
-            />
+            >
+              Pindai Ulang
+            </UButton>
+            <UButton
+              :to="mentariCourseUrl"
+              target="_blank"
+              rel="noopener noreferrer"
+              size="sm"
+              color="warning"
+              variant="soft"
+              icon="i-lucide-external-link"
+            >
+              Buka di Mentari
+            </UButton>
           </div>
         </div>
         <p v-if="statusMessage" class="text-xs text-slate-600 dark:text-slate-400 mt-3">
@@ -196,138 +257,171 @@ onMounted(async () => {
         </p>
       </UCard>
 
-      <div v-if="courseDetail" class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <UCard
-          v-for="mod in [
-            { label: 'Pre-Test', item: moduleStatuses.preTest },
-            { label: 'Forum Diskusi', item: moduleStatuses.forum },
-            { label: 'Post-Test', item: moduleStatuses.postTest },
-            { label: 'Kuesioner', item: moduleStatuses.kuesioner },
-          ]"
-          :key="mod.label"
-        >
-          <div class="space-y-1">
-            <div class="text-xs font-medium text-slate-600 dark:text-slate-400">{{ mod.label }}</div>
-            <UBadge
-              :color="mod.item?.id && !mod.item.warningAlert ? 'success' : 'warning'"
-              variant="subtle"
-              size="xs"
-            >
-              {{ mod.item?.id && !mod.item.warningAlert ? 'Terbuka' : 'Terkunci' }}
-            </UBadge>
-          </div>
-        </UCard>
+      <div v-if="scanning && !courseDetail" class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <USkeleton v-for="n in 4" :key="n" class="h-16 rounded-lg" />
       </div>
 
-      <UCard v-if="courseDetail">
-        <template #header>
-          <div class="flex items-center justify-between gap-2">
-            <h2 class="text-sm font-bold">Status Partisipasi Pribadi</h2>
-            <UBadge :color="personalStats.isEligible ? 'success' : 'warning'" variant="subtle">
-              {{ personalStats.isEligible ? 'Memenuhi Syarat (>=2x)' : `${personalStats.myReplyCount}/2 Balasan` }}
+      <template v-else-if="courseDetail">
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          <button
+            v-for="tab in moduleTabs"
+            :key="tab.key"
+            type="button"
+            class="rounded-xl border px-3.5 py-3 text-left transition-colors flex items-center justify-between gap-2 cursor-pointer"
+            :class="
+              activeModuleTab === tab.key
+                ? 'border-blue-500/70 bg-blue-50/70 dark:bg-blue-950/30 ring-1 ring-blue-500/30'
+                : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 hover:border-slate-300 dark:hover:border-slate-700'
+            "
+            @click="activeModuleTab = tab.key"
+          >
+            <div class="flex items-center gap-2 min-w-0">
+              <UIcon :name="tab.icon" class="w-4 h-4 shrink-0 text-slate-500 dark:text-slate-400" />
+              <span class="text-xs sm:text-sm font-semibold truncate">{{ tab.label }}</span>
+            </div>
+            <UBadge :color="getModuleMeta(tab.item).color" variant="subtle" size="xs" class="shrink-0">
+              {{ getModuleMeta(tab.item).label }}
             </UBadge>
-          </div>
-        </template>
+          </button>
+        </div>
 
-        <div class="space-y-3 text-xs">
-          <div v-if="Object.keys(personalStats.topicBreakdown).length > 0" class="flex flex-wrap gap-2">
-            <UBadge
-              v-for="(count, title) in personalStats.topicBreakdown"
-              :key="title"
-              color="neutral"
-              variant="soft"
-            >
-              {{ title }}: {{ count }}x
-            </UBadge>
-          </div>
-          <p v-else class="text-slate-600 dark:text-slate-400">
-            Belum ada balasan forum tercatat untuk NIM {{ personalStats.nim || '-' }} pada pertemuan ini.
-          </p>
-
-          <div v-if="personalStats.lecturerReplies.length > 0" class="space-y-2 pt-2 border-t border-slate-200 dark:border-slate-800">
-            <div class="font-semibold text-primary-600 dark:text-primary-400">Balasan Dosen</div>
-            <div
-              v-for="reply in personalStats.lecturerReplies"
-              :key="reply.id"
-              class="p-3 rounded-lg bg-slate-100 dark:bg-slate-800/80 space-y-1"
-            >
-              <div class="flex items-center justify-between gap-2 font-semibold">
-                <span>{{ reply.author }}</span>
-                <span v-if="reply.createdAt" class="text-[11px] font-normal text-slate-500">
-                  {{ formatTimeAgo(reply.createdAt) }}
-                </span>
+        <UCard v-if="activeModuleTab !== 'forum'">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="space-y-1">
+              <div class="flex items-center gap-2">
+                <h2 class="text-sm font-bold">
+                  {{ activeModuleTabData.item?.judul || activeModuleTabData.label }}
+                </h2>
+                <UBadge
+                  :color="getModuleMeta(activeModuleTabData.item).color"
+                  variant="subtle"
+                  size="xs"
+                >
+                  {{ getModuleMeta(activeModuleTabData.item).label }}
+                </UBadge>
               </div>
-              <p class="whitespace-pre-line text-slate-700 dark:text-slate-300">
-                {{ stripHtmlToPlainText(reply.konten) }}
+              <p class="text-xs text-slate-600 dark:text-slate-400">
+                {{
+                  activeModuleTabData.item?.warningAlert
+                    || (getModuleMeta(activeModuleTabData.item).label === 'Selesai'
+                      ? 'Anda telah menyelesaikan tahapan ini.'
+                      : getModuleMeta(activeModuleTabData.item).label === 'Aktif'
+                        ? 'Tahapan ini terbuka dan dapat dikerjakan melalui LMS Mentari.'
+                        : 'Tahapan ini belum dibuka oleh dosen.')
+                }}
               </p>
             </div>
-          </div>
-        </div>
-      </UCard>
-
-      <UCard v-if="courseDetail && classStats.totalStudents > 0">
-        <template #header>
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <h2 class="text-sm font-bold">
-              Keaktifan Kelas ({{ classStats.eligibleCount }}/{{ classStats.totalStudents }} · {{ classStats.percentage }}%)
-            </h2>
-            <div class="flex flex-wrap gap-1.5">
-              <UBadge color="success" variant="subtle" size="xs">Eligible: {{ classStats.eligibleCount }}</UBadge>
-              <UBadge color="warning" variant="subtle" size="xs">1x: {{ classStats.partialCount }}</UBadge>
-              <UBadge color="error" variant="subtle" size="xs">Belum: {{ classStats.noneCount }}</UBadge>
-            </div>
-          </div>
-        </template>
-
-        <div class="space-y-3">
-          <div class="flex flex-col sm:flex-row gap-2">
-            <UInput
-              v-model="studentSearch"
-              icon="i-lucide-search"
-              placeholder="Cari NIM atau nama mahasiswa..."
-              class="flex-1"
-              size="sm"
-            />
-            <div class="flex gap-1">
-              <UButton
-                v-for="opt in ([
-                  { value: 'all', label: 'Semua' },
-                  { value: 'eligible', label: 'Eligible' },
-                  { value: 'partial', label: '1x' },
-                  { value: 'none', label: 'Belum' },
-                ] as const)"
-                :key="opt.value"
-                size="xs"
-                :color="statusFilter === opt.value ? 'primary' : 'neutral'"
-                :variant="statusFilter === opt.value ? 'soft' : 'ghost'"
-                @click="statusFilter = opt.value"
-              >
-                {{ opt.label }}
-              </UButton>
-            </div>
-          </div>
-
-          <div class="divide-y divide-slate-200 dark:divide-slate-800 max-h-96 overflow-y-auto">
-            <div
-              v-for="st in filteredStudents"
-              :key="st.nim"
-              class="py-2 flex items-center justify-between gap-2 text-xs"
+            <UButton
+              :to="mentariCourseUrl"
+              target="_blank"
+              rel="noopener noreferrer"
+              size="xs"
+              color="warning"
+              variant="soft"
+              icon="i-lucide-external-link"
+              class="shrink-0"
             >
-              <div class="min-w-0">
-                <div class="font-medium truncate">{{ st.nama }}</div>
-                <div class="font-mono text-[11px] text-slate-500">{{ st.nim }}</div>
-              </div>
-              <UBadge
-                :color="st.status === 'eligible' ? 'success' : st.status === 'partial' ? 'warning' : 'error'"
-                variant="subtle"
-                size="xs"
-              >
-                {{ st.totalReplies }}x
-              </UBadge>
-            </div>
+              Buka di Mentari
+            </UButton>
           </div>
-        </div>
-      </UCard>
+        </UCard>
+
+        <template v-else>
+          <UCard>
+            <template #header>
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <UIcon name="i-lucide-messages-square" class="w-4 h-4 text-emerald-500" />
+                  <h2 class="text-sm font-bold">
+                    Forum Diskusi Pertemuan {{ selectedPertemuanNum }}
+                  </h2>
+                  <UBadge
+                    :color="getModuleMeta(moduleStatuses.forum).color"
+                    variant="subtle"
+                    size="xs"
+                  >
+                    {{ getModuleMeta(moduleStatuses.forum).label }}
+                  </UBadge>
+                </div>
+                <UButton
+                  :to="mentariCourseUrl"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  size="xs"
+                  color="neutral"
+                  variant="outline"
+                  icon="i-lucide-external-link"
+                >
+                  Buka Topik di LMS
+                </UButton>
+              </div>
+            </template>
+
+            <div v-if="scanningForum" class="space-y-2 py-2">
+              <USkeleton class="h-8 w-56 rounded-lg" />
+              <USkeleton class="h-20 w-full rounded-lg" />
+            </div>
+
+            <div v-else-if="forumTopics.length === 0" class="text-xs text-slate-500 py-2">
+              {{ moduleStatuses.forum?.warningAlert || 'Belum ada topik diskusi pada pertemuan ini.' }}
+            </div>
+
+            <div v-else class="space-y-3">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                  Topik Diskusi ({{ forumTopics.length }}):
+                </span>
+                <UButton
+                  v-for="topic in forumTopics"
+                  :key="topic.id"
+                  size="xs"
+                  :color="selectedTopic?.id === topic.id ? 'info' : 'neutral'"
+                  :variant="selectedTopic?.id === topic.id ? 'soft' : 'outline'"
+                  @click="selectedTopicId = topic.id"
+                >
+                  {{ topic.judul || 'Diskusi' }}
+                  <span class="ml-1 opacity-75">
+                    {{ topicReplyCounts.get(String(topic.id)) ?? 0 }} balasan
+                  </span>
+                </UButton>
+              </div>
+
+              <div
+                v-if="selectedTopic"
+                class="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 p-3.5 space-y-2"
+              >
+                <div class="flex items-center justify-between gap-2 text-xs">
+                  <span class="font-semibold text-blue-600 dark:text-blue-400">
+                    Soal / Instruksi: {{ selectedTopic.judul || 'Diskusi' }}
+                  </span>
+                  <span class="text-slate-500 tabular-nums">{{ selectedTopicReplyCount }} tanggapan</span>
+                </div>
+                <p class="text-xs sm:text-sm whitespace-pre-line leading-relaxed text-slate-800 dark:text-slate-200">
+                  {{
+                    stripHtmlToPlainText(selectedTopic.konten ?? selectedTopic.deskripsi ?? '')
+                      || 'Instruksi topik tersedia di LMS Mentari.'
+                  }}
+                </p>
+              </div>
+            </div>
+          </UCard>
+
+          <TelemetriPersonalRadar
+            :stats="personalStats"
+            :user-name="userName"
+            :active-nim="activeNim"
+            :override-nim="overrideNim"
+            @update:override-nim="setOverrideNim"
+          />
+
+          <TelemetriActivityChart :activity="dailyActivity" />
+
+          <TelemetriClassTable
+            v-if="classStats.totalStudents > 0"
+            :stats="classStats"
+          />
+        </template>
+      </template>
     </template>
 
     <UModal v-model:open="tokenModalOpen" title="Pengaturan Token Mentari">

@@ -4,6 +4,11 @@ import {
   parseMentariAuth,
   type MentariCourseLike,
 } from '#shared/utils/mentari-parser'
+import {
+  buildClassParticipationStats,
+  buildDailyReplyActivity,
+  buildPersonalReplyThreads,
+} from '#shared/utils/telemetri-analytics'
 
 const STORAGE_TOKEN_KEY = 'sikemari_mentari_jwt'
 const STORAGE_NIM_KEY = 'sikemari_mentari_nim'
@@ -20,6 +25,10 @@ export interface MentariSubSection {
   kode_template?: string
   warningAlert?: string | null
   judul?: string
+  completion?: boolean
+  is_completed?: boolean
+  status?: string | null
+  deskripsi?: string | null
 }
 
 export interface MentariSection {
@@ -42,6 +51,10 @@ export interface MentariCourseDetail {
 export interface MentariTopic {
   id: string | number
   judul?: string
+  konten?: string
+  deskripsi?: string
+  createdAt?: string
+  created_at?: string
 }
 
 export interface MentariReply {
@@ -55,6 +68,7 @@ export interface MentariReply {
   dosen?: { nama_gelar?: string; nama_dosen?: string } | null
   mahasiswa?: { nama_mahasiswa?: string } | null
   nama_mahasiswa?: string
+  _topicId?: string | number
   _topicJudul?: string
 }
 
@@ -63,6 +77,7 @@ const forumScanCache = new Map<
   string,
   { detail: MentariCourseDetail; topics: MentariTopic[]; replies: MentariReply[]; status: string }
 >()
+let latestScanSeq = 0
 
 function getScanKey(kodeCourse: string, meetingNo: number): string {
   return `${kodeCourse}::${meetingNo}`
@@ -135,6 +150,7 @@ export function useTelemetri() {
   const token = useState<string>('telemetri:token', () => '')
   const userNim = useState<string>('telemetri:nim', () => '')
   const userName = useState<string>('telemetri:name', () => '')
+  const overrideNim = useState<string>('telemetri:overrideNim', () => '')
   const courses = useState<MentariCourse[]>('telemetri:courses', () => [])
   const selectedCourseKode = useState<string>('telemetri:courseKode', () => '')
   const selectedPertemuanNum = useState<number>('telemetri:pertemuan', () => 1)
@@ -149,6 +165,7 @@ export function useTelemetri() {
   const isFromCache = useState<boolean>('telemetri:cached', () => false)
 
   const hasToken = computed(() => token.value.trim().length > 10)
+  const activeNim = computed(() => overrideNim.value.trim() || userNim.value.trim())
   const selectedCourse = computed(
     () => courses.value.find((c) => c.kode_course === selectedCourseKode.value) ?? null,
   )
@@ -180,74 +197,21 @@ export function useTelemetri() {
     }
   })
 
-  const personalStats = computed(() => {
-    const nimTarget = userNim.value.trim()
-    const myReplies = topicReplies.value.filter((r) => (r.nim ?? '').trim() === nimTarget)
-    const myReplyIds = new Set(myReplies.map((r) => r.id))
+  const personalStats = computed(() =>
+    buildPersonalReplyThreads(topicReplies.value, activeNim.value),
+  )
 
-    const topicBreakdown: Record<string, number> = {}
-    for (const r of myReplies) {
-      const title = r._topicJudul ?? 'Diskusi'
-      topicBreakdown[title] = (topicBreakdown[title] ?? 0) + 1
-    }
+  const dailyActivity = computed(() =>
+    buildDailyReplyActivity(topicReplies.value),
+  )
 
-    const lecturerReplies = topicReplies.value
-      .filter((r) => myReplyIds.has(r.id_parent ?? '') && (r.id_dosen != null || Boolean(r.dosen)))
-      .map((r) => ({
-        id: r.id,
-        author: r.dosen?.nama_gelar ?? r.dosen?.nama_dosen ?? 'Dosen Pengampu',
-        konten: r.konten ?? '',
-        createdAt: r.createdAt ?? r.created_at ?? null,
-      }))
+  const classStats = computed(() =>
+    buildClassParticipationStats(courseDetail.value?.peserta ?? [], topicReplies.value),
+  )
 
-    return {
-      nim: nimTarget,
-      myReplyCount: myReplies.length,
-      isEligible: myReplies.length >= 2,
-      topicBreakdown,
-      lecturerReplies,
-    }
-  })
-
-  const classStats = computed(() => {
-    const replyMap = new Map<string, number>()
-    for (const r of topicReplies.value) {
-      if (!r.nim) continue
-      const key = r.nim.trim()
-      replyMap.set(key, (replyMap.get(key) ?? 0) + 1)
-    }
-
-    let eligibleCount = 0
-    let partialCount = 0
-    let noneCount = 0
-
-    const students = (courseDetail.value?.peserta ?? []).map((p, idx) => {
-      const total = replyMap.get(p.nim.trim()) ?? 0
-      let status: 'eligible' | 'partial' | 'none' = 'none'
-      if (total >= 2) {
-        status = 'eligible'
-        eligibleCount += 1
-      } else if (total === 1) {
-        status = 'partial'
-        partialCount += 1
-      } else {
-        noneCount += 1
-      }
-      return {
-        index: idx + 1,
-        nim: p.nim,
-        nama: p.nama_mahasiswa,
-        totalReplies: total,
-        status,
-      }
-    })
-
-    const totalStudents = students.length
-    const percentage =
-      totalStudents > 0 ? ((eligibleCount / totalStudents) * 100).toFixed(1) : '0.0'
-
-    return { totalStudents, eligibleCount, partialCount, noneCount, percentage, students }
-  })
+  function setOverrideNim(nim: string): void {
+    overrideNim.value = nim.trim()
+  }
 
   function applyParsedToken(rawInput: string): boolean {
     const parsed = parseMentariAuth(rawInput)
@@ -311,6 +275,7 @@ export function useTelemetri() {
     token.value = ''
     userNim.value = ''
     userName.value = ''
+    overrideNim.value = ''
     courses.value = []
     selectedCourseKode.value = ''
     courseDetail.value = null
@@ -414,17 +379,19 @@ export function useTelemetri() {
       return
     }
 
+    const scanSeq = ++latestScanSeq
     scanningForum.value = true
     isFromCache.value = false
     statusMessage.value = 'Memeriksa topik forum...'
     try {
-      if (!courseDetail.value || forceRefresh) {
+      if (!courseDetail.value || courseDetail.value.kode_course !== targetCourse || forceRefresh) {
         await loadCourseDetail(forceRefresh)
-        if (error.value) return
+        if (error.value || scanSeq !== latestScanSeq) return
       }
 
       const forum = moduleStatuses.value.forum
       if (!forum?.id || forum.warningAlert) {
+        if (scanSeq !== latestScanSeq) return
         forumTopics.value = []
         topicReplies.value = []
         statusMessage.value = forum?.warningAlert ?? 'Forum diskusi belum dibuka oleh dosen.'
@@ -438,10 +405,15 @@ export function useTelemetri() {
       for (const topic of topics) {
         const replyRes = await apiFetch<{ data?: MentariReply[] }>(`forum/reply/${topic.id}`)
         for (const r of replyRes.data ?? []) {
-          replies.push({ ...r, _topicJudul: topic.judul ?? 'Diskusi' })
+          replies.push({
+            ...r,
+            _topicId: topic.id,
+            _topicJudul: topic.judul ?? 'Diskusi',
+          })
         }
       }
 
+      if (scanSeq !== latestScanSeq) return
       forumTopics.value = topics
       topicReplies.value = replies
       statusMessage.value = `Ditemukan ${topics.length} topik dan ${replies.length} balasan.`
@@ -454,9 +426,13 @@ export function useTelemetri() {
         })
       }
     } catch (err) {
-      error.value = err instanceof Error ? err.message : 'Gagal memindai forum diskusi.'
+      if (scanSeq === latestScanSeq) {
+        error.value = err instanceof Error ? err.message : 'Gagal memindai forum diskusi.'
+      }
     } finally {
-      scanningForum.value = false
+      if (scanSeq === latestScanSeq) {
+        scanningForum.value = false
+      }
     }
   }
 
@@ -464,8 +440,11 @@ export function useTelemetri() {
     token,
     userNim,
     userName,
+    overrideNim,
+    activeNim,
     hasToken,
     courses,
+    selectedCourse,
     selectedCourseKode,
     selectedPertemuanNum,
     availableMeetingCount,
@@ -474,6 +453,7 @@ export function useTelemetri() {
     forumTopics,
     topicReplies,
     personalStats,
+    dailyActivity,
     classStats,
     loading,
     scanning,
@@ -481,6 +461,7 @@ export function useTelemetri() {
     error,
     statusMessage,
     isFromCache,
+    setOverrideNim,
     hydrateToken,
     saveToken,
     clearLocalToken,
