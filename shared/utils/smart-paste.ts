@@ -21,7 +21,13 @@ function splitLineToParts(line: string): string[] {
 }
 
 function stripQuotes(value: string): string {
-  return value.trim().replace(/^['"`]+|['"`]+$/g, '').trim()
+  const trimmed = value.trim()
+  let start = 0
+  let end = trimmed.length
+  const isQuote = (ch: string | undefined) => ch === '\'' || ch === '"' || ch === '`'
+  while (start < end && isQuote(trimmed[start])) start += 1
+  while (end > start && isQuote(trimmed[end - 1])) end -= 1
+  return trimmed.slice(start, end).trim()
 }
 
 function isHeaderRow(nim: string, name: string): boolean {

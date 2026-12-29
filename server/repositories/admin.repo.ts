@@ -19,12 +19,16 @@ import {
 import { hashPassword } from '../utils/password'
 import { findUserByLogin } from './user.repo'
 
+function trimDashes(value: string): string {
+  let start = 0
+  let end = value.length
+  while (start < end && value[start] === '-') start += 1
+  while (end > start && value[end - 1] === '-') end -= 1
+  return value.slice(start, end)
+}
+
 function buildSlugId(prefix: string, raw: string): string {
-  const slug = raw
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 40)
+  const slug = trimDashes(raw.toLowerCase().replace(/[^a-z0-9]+/g, '-')).slice(0, 40)
   return `${prefix}-${slug || Date.now().toString(36)}`
 }
 

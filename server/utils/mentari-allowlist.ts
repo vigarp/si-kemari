@@ -21,6 +21,14 @@ function hasForbiddenChar(value: string): boolean {
   return false
 }
 
+function trimSlashes(value: string): string {
+  let start = 0
+  let end = value.length
+  while (start < end && value[start] === '/') start += 1
+  while (end > start && value[end - 1] === '/') end -= 1
+  return value.slice(start, end)
+}
+
 export function validateMentariPath(rawPath: string | null | undefined): MentariPathValidation {
   if (!rawPath || typeof rawPath !== 'string') {
     return { valid: false, normalizedPath: '', reason: 'Path wajib diisi.' }
@@ -34,7 +42,7 @@ export function validateMentariPath(rawPath: string | null | undefined): Mentari
     return { valid: false, normalizedPath: '', reason: 'Path mengandung segmen berbahaya.' }
   }
 
-  const normalized = trimmed.replace(/^\/+/, '').replace(/\/+$/, '')
+  const normalized = trimSlashes(trimmed)
   const allowed = ALLOWED_MENTARI_PATTERNS.some((pattern) => pattern.test(normalized))
 
   if (!allowed) {

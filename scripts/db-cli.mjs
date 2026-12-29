@@ -2,7 +2,15 @@ import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { createJiti } from 'jiti'
 
-const SAFE_TABLE_NAME_REGEX = /^[A-Za-z_][A-Za-z0-9_]*$/
+const SAFE_TABLE_NAME_REGEX = /^[A-Za-z_]\w*$/
+
+function stripQuotes(value) {
+  let start = 0
+  let end = value.length
+  while (start < end && (value[start] === '"' || value[start] === '\'')) start += 1
+  while (end > start && (value[end - 1] === '"' || value[end - 1] === '\'')) end -= 1
+  return value.slice(start, end)
+}
 
 function writeLine(message = '') {
   process.stdout.write(`${message}\n`)
@@ -23,7 +31,7 @@ function loadDotEnv() {
     if (process.env[key] !== undefined) continue
 
     const rawVal = trimmed.slice(eqIndex + 1).trim()
-    process.env[key] = rawVal.replace(/^['"]+|['"]+$/g, '')
+    process.env[key] = stripQuotes(rawVal)
   }
 }
 
@@ -62,7 +70,7 @@ async function handleCheck(client, target) {
   )
 
   const tableNames = tablesRes.rows
-    .map((row) => String(row.name ?? ''))
+    .map((row) => (typeof row.name === 'string' ? row.name : ''))
     .filter((name) => SAFE_TABLE_NAME_REGEX.test(name))
 
   if (tableNames.length === 0) {

@@ -235,12 +235,16 @@ function toIsoDate(date: Date): string {
   return `${y}-${m}-${d}`
 }
 
+function trimDashes(value: string): string {
+  let start = 0
+  let end = value.length
+  while (start < end && value[start] === '-') start += 1
+  while (end > start && value[end - 1] === '-') end -= 1
+  return value.slice(start, end)
+}
+
 function slugId(prefix: string, raw: string): string {
-  const clean = raw
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 48)
+  const clean = trimDashes(raw.toLowerCase().replace(/[^a-z0-9]+/g, '-')).slice(0, 48)
   return `${prefix}-${clean}`
 }
 
@@ -250,7 +254,7 @@ export async function ensureDatabaseTables(client: Client): Promise<void> {
   }
 }
 
-const SAFE_TABLE_NAME_REGEX = /^[A-Za-z_][A-Za-z0-9_]*$/
+const SAFE_TABLE_NAME_REGEX = /^[A-Za-z_]\w*$/
 
 export async function resetDatabaseTables(client: Client): Promise<string[]> {
   const result = await client.execute(
@@ -261,7 +265,7 @@ export async function resetDatabaseTables(client: Client): Promise<string[]> {
   )
 
   const tableNames = result.rows
-    .map((row) => String(row.name ?? ''))
+    .map((row) => (typeof row.name === 'string' ? row.name : ''))
     .filter((name) => SAFE_TABLE_NAME_REGEX.test(name))
 
   await client.execute('PRAGMA foreign_keys = OFF')
@@ -316,7 +320,7 @@ async function seedSemesterAndClass(
   db: AppDatabase,
   schedule: Sife003ScheduleData,
 ): Promise<{ semesterId: string; classId: string }> {
-  const semCode = schedule.akademik.semester.match(/\((\d+)\)/)?.[1] ?? '20261'
+  const semCode = /\((\d+)\)/.exec(schedule.akademik.semester)?.[1] ?? '20261'
   const classCode = schedule.akademik.kelas || '03SIFE003'
   const semesterId = `sem-${semCode}`
   const classId = `cls-${classCode.toLowerCase()}`
@@ -535,14 +539,12 @@ let bootstrapPromise: Promise<void> | null = null
 export async function ensureDatabaseReady(explicitDb?: AppDatabase): Promise<AppDatabase> {
   if (explicitDb) return explicitDb
 
-  if (!bootstrapPromise) {
-    bootstrapPromise = (async () => {
-      const client = getLibsqlClient()
-      const db = getDb()
-      await ensureDatabaseTables(client)
-      await seedDefaultAdmin(db)
-    })()
-  }
+  bootstrapPromise ??= (async () => {
+    const client = getLibsqlClient()
+    const db = getDb()
+    await ensureDatabaseTables(client)
+    await seedDefaultAdmin(db)
+  })()
 
   await bootstrapPromise
   return getDb()
