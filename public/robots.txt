@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /pengurus
+Disallow: /mahasiswa
+Disallow: /api/

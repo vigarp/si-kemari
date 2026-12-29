@@ -1,0 +1,27 @@
+# Nuxt & Build
+.nuxt
+.output
+dist
+.nitro
+.cache
+.data
+
+# Dependencies
+node_modules
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# Local SQLite database
+data/*.db
+data/*.db-shm
+data/*.db-wal
+
+# Testing & Coverage
+coverage
+
+# OS & IDE
+.DS_Store
+*.log
