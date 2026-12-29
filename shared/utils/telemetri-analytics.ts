@@ -118,8 +118,17 @@ function getLecturerName(reply: MentariReplyLike): string {
   return reply.dosen?.nama_gelar ?? reply.dosen?.nama_dosen ?? 'Dosen Pengampu'
 }
 
-function getStudentName(reply: MentariReplyLike): string {
-  return reply.mahasiswa?.nama_mahasiswa ?? reply.nama_mahasiswa ?? reply.nim ?? 'Mahasiswa'
+function getStudentName(
+  reply: MentariReplyLike,
+  studentNameByNim: Map<string, string>,
+): string {
+  const fromReply = reply.mahasiswa?.nama_mahasiswa ?? reply.nama_mahasiswa
+  if (fromReply) return fromReply
+  const nimKey = (reply.nim ?? '').trim()
+  if (nimKey && studentNameByNim.has(nimKey)) {
+    return studentNameByNim.get(nimKey)!
+  }
+  return nimKey || 'Mahasiswa'
 }
 
 export function formatMentariTimestamp(iso: string | null | undefined): string {
@@ -145,7 +154,14 @@ function toLocalDateKey(date: Date): string {
 export function buildPersonalReplyThreads(
   replies: MentariReplyLike[],
   nimTarget: string,
+  peserta: MentariPesertaLike[] = [],
 ): PersonalReplyStats {
+  const studentNameByNim = new Map<string, string>()
+  for (const p of peserta) {
+    const key = p.nim.trim()
+    if (key && p.nama_mahasiswa) studentNameByNim.set(key, p.nama_mahasiswa)
+  }
+
   const cleanNim = nimTarget.trim()
   const myReplies = cleanNim
     ? replies.filter((r) => (r.nim ?? '').trim() === cleanNim)
@@ -176,7 +192,7 @@ export function buildPersonalReplyThreads(
         id: child.id,
         isDosen: lecturer,
         isSelf: self,
-        author: lecturer ? getLecturerName(child) : getStudentName(child),
+        author: lecturer ? getLecturerName(child) : getStudentName(child, studentNameByNim),
         konten: child.konten ?? '',
         createdAt: getReplyTimestamp(child),
       }

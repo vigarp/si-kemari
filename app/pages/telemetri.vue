@@ -116,6 +116,16 @@ const selectedTopicReplyCount = computed(() => {
   return topicReplyCounts.value.get(String(selectedTopic.value.id)) ?? 0
 })
 
+const selectedTopicUrl = computed(() => {
+  const forumId = moduleStatuses.value.forum?.id
+  const topicId = selectedTopic.value?.id
+  if (!selectedCourseKode.value || !forumId || !topicId) return mentariCourseUrl.value
+  const safeKode = encodeURIComponent(selectedCourseKode.value)
+  const safeForum = encodeURIComponent(String(forumId))
+  const safeTopic = encodeURIComponent(String(topicId))
+  return `https://mentari.unpam.ac.id/u-courses/${safeKode}/forum/${safeForum}/topics/${safeTopic}`
+})
+
 async function handleSaveToken(): Promise<void> {
   tokenFeedback.value = ''
   const result = await saveToken(tokenInput.value, syncToAccount.value)
@@ -344,7 +354,7 @@ onMounted(async () => {
                   </UBadge>
                 </div>
                 <UButton
-                  :to="mentariCourseUrl"
+                  :to="selectedTopicUrl"
                   target="_blank"
                   rel="noopener noreferrer"
                   size="xs"

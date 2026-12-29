@@ -198,7 +198,11 @@ export function useTelemetri() {
   })
 
   const personalStats = computed(() =>
-    buildPersonalReplyThreads(topicReplies.value, activeNim.value),
+    buildPersonalReplyThreads(
+      topicReplies.value,
+      activeNim.value,
+      courseDetail.value?.peserta ?? [],
+    ),
   )
 
   const dailyActivity = computed(() =>
@@ -398,8 +402,10 @@ export function useTelemetri() {
         return
       }
 
-      const topicsRes = await apiFetch<{ data?: MentariTopic[] }>(`forum/topic/${forum.id}`)
-      const topics = topicsRes.data ?? []
+      const topicsRes = await apiFetch<{ topics?: MentariTopic[]; data?: MentariTopic[] }>(
+        `forum/topic/${forum.id}`,
+      )
+      const topics = topicsRes.topics ?? topicsRes.data ?? []
       const replies: MentariReply[] = []
 
       for (const topic of topics) {
