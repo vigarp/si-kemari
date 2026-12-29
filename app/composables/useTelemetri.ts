@@ -400,6 +400,49 @@ export function useTelemetri() {
     return true
   }
 
+  function saveForumScanResult(
+    cacheKey: string,
+    topics: MentariTopic[],
+    replies: MentariReply[],
+  ): void {
+    forumTopics.value = topics
+    topicReplies.value = replies
+    statusMessage.value = `Ditemukan ${topics.length} topik dan ${replies.length} balasan.`
+    if (courseDetail.value) {
+      forumScanCache.set(cacheKey, {
+        detail: courseDetail.value,
+        topics,
+        replies,
+        status: statusMessage.value,
+      })
+    }
+  }
+
+  async function executeForumScan(
+    targetCourse: string,
+    cacheKey: string,
+    scanSeq: number,
+    forceRefresh: boolean,
+  ): Promise<void> {
+    if (courseDetail.value?.kode_course !== targetCourse || forceRefresh) {
+      await loadCourseDetail(forceRefresh)
+      if (error.value || scanSeq !== latestScanSeq) return
+    }
+
+    const forum = moduleStatuses.value.forum
+    if (!forum?.id || forum.warningAlert) {
+      if (scanSeq !== latestScanSeq) return
+      forumTopics.value = []
+      topicReplies.value = []
+      statusMessage.value = forum?.warningAlert ?? 'Forum diskusi belum dibuka oleh dosen.'
+      return
+    }
+
+    const { topics, replies } = await fetchForumTopicsAndReplies(forum.id)
+    if (scanSeq !== latestScanSeq) return
+    saveForumScanResult(cacheKey, topics, replies)
+  }
+
   async function scanForumDetails(forceRefresh = false): Promise<void> {
     const targetCourse = selectedCourseKode.value
     const meetingNo = selectedPertemuanNum.value
@@ -414,34 +457,7 @@ export function useTelemetri() {
     isFromCache.value = false
     statusMessage.value = 'Memeriksa topik forum...'
     try {
-      if (courseDetail.value?.kode_course !== targetCourse || forceRefresh) {
-        await loadCourseDetail(forceRefresh)
-        if (error.value || scanSeq !== latestScanSeq) return
-      }
-
-      const forum = moduleStatuses.value.forum
-      if (!forum?.id || forum.warningAlert) {
-        if (scanSeq !== latestScanSeq) return
-        forumTopics.value = []
-        topicReplies.value = []
-        statusMessage.value = forum?.warningAlert ?? 'Forum diskusi belum dibuka oleh dosen.'
-        return
-      }
-
-      const { topics, replies } = await fetchForumTopicsAndReplies(forum.id)
-      if (scanSeq !== latestScanSeq) return
-
-      forumTopics.value = topics
-      topicReplies.value = replies
-      statusMessage.value = `Ditemukan ${topics.length} topik dan ${replies.length} balasan.`
-      if (courseDetail.value) {
-        forumScanCache.set(cacheKey, {
-          detail: courseDetail.value,
-          topics,
-          replies,
-          status: statusMessage.value,
-        })
-      }
+      await executeForumScan(targetCourse, cacheKey, scanSeq, forceRefresh)
     } catch (err) {
       if (scanSeq === latestScanSeq) {
         error.value = err instanceof Error ? err.message : 'Gagal memindai forum diskusi.'
