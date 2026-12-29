@@ -148,14 +148,14 @@ onMounted(loadStudents)
         Belum ada mahasiswa terdaftar pada kelas ini.
       </div>
       <div v-else class="divide-y divide-slate-200 dark:divide-slate-800 max-h-96 overflow-y-auto">
-        <div v-for="st in students" :key="st.id" class="py-2 flex items-center justify-between gap-2 text-xs">
-          <div class="min-w-0">
+        <div v-for="st in students" :key="st.id" class="py-2.5 flex items-center justify-between gap-2">
+          <div class="min-w-0 space-y-0.5">
             <div class="flex items-center gap-1.5">
-              <span class="font-medium truncate">{{ st.fullName }}</span>
+              <span class="text-sm sm:text-base font-semibold text-slate-900 dark:text-slate-100 truncate">{{ st.fullName }}</span>
               <UBadge v-if="st.memberRole === 'pengurus'" color="primary" variant="subtle" size="xs">Pengurus</UBadge>
               <UBadge v-if="st.isGuest" color="warning" variant="outline" size="xs">Revisi</UBadge>
             </div>
-            <div class="flex items-center gap-2 font-mono text-[11px] text-slate-500">
+            <div class="flex items-center gap-2 font-mono text-xs text-slate-500">
               <span>{{ st.nim }}</span>
               <a
                 v-if="getWhatsAppLink(st.phone)"
@@ -169,7 +169,7 @@ onMounted(loadStudents)
             </div>
             <p
               v-if="st.isGuest && st.guestCourseIds.length > 0"
-              class="text-[11px] text-amber-600 dark:text-amber-400 truncate"
+              class="text-xs text-amber-600 dark:text-amber-400 truncate"
             >
               Matkul: {{ getCourseNames(st.guestCourseIds) }}
             </p>
