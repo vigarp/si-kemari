@@ -20,9 +20,7 @@ function deriveKey(rawKey?: string): Buffer {
     )
   }
 
-  if (!ephemeralDevKey) {
-    ephemeralDevKey = randomBytes(32)
-  }
+  ephemeralDevKey ??= randomBytes(32)
   return ephemeralDevKey
 }
 

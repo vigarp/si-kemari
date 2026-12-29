@@ -15,7 +15,7 @@ export async function verifyTurnstileToken(
     return { success: true }
   }
 
-  if (!token || !token.trim()) {
+  if (!token?.trim()) {
     return {
       success: false,
       message: 'Verifikasi keamanan (Turnstile) wajib diselesaikan sebelum masuk.',

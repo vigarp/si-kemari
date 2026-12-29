@@ -41,12 +41,12 @@ function extractTokenFromStorageJson(text: string): string {
     }
     if (typeof parsed === 'object' && parsed !== null) {
       const record = parsed as Record<string, unknown>
-      const found =
-        typeof record.token === 'string'
-          ? record.token
-          : typeof record.access_token === 'string'
-            ? record.access_token
-            : null
+      let found: string | null = null
+      if (typeof record.token === 'string') {
+        found = record.token
+      } else if (typeof record.access_token === 'string') {
+        found = record.access_token
+      }
       return found ? found.trim() : text
     }
   } catch {

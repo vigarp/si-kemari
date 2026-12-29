@@ -18,9 +18,7 @@ function resolveSecretBytes(explicitSecret?: string): Uint8Array {
     throw new Error('JWT_SECRET wajib dikonfigurasi (minimal 16 karakter) di lingkungan produksi.')
   }
 
-  if (!ephemeralDevSecret) {
-    ephemeralDevSecret = randomBytes(32)
-  }
+  ephemeralDevSecret ??= randomBytes(32)
   return ephemeralDevSecret
 }
 

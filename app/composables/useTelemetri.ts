@@ -68,6 +68,66 @@ function getScanKey(kodeCourse: string, meetingNo: number): string {
   return `${kodeCourse}::${meetingNo}`
 }
 
+function trimLeadingSlashes(value: string): string {
+  let start = 0
+  while (start < value.length && value[start] === '/') start += 1
+  return value.slice(start)
+}
+
+function trimTrailingSlashes(value: string): string {
+  let end = value.length
+  while (end > 0 && value[end - 1] === '/') end -= 1
+  return value.slice(0, end)
+}
+
+async function fetchViaGateway<T>(
+  gatewayUrl: string,
+  cleanPath: string,
+  suffix: string,
+  authToken: string,
+): Promise<T | null> {
+  try {
+    const res = await fetch(`${gatewayUrl}/${cleanPath}${suffix}`, {
+      headers: {
+        Authorization: `Bearer ${authToken}`,
+        Accept: 'application/json',
+      },
+    })
+    if (res.status === 401) {
+      throw new Error('Sesi token Mentari telah kedaluwarsa (401). Perbarui token Anda.')
+    }
+    if (res.ok) return (await res.json()) as T
+  } catch (err) {
+    if (err instanceof Error && err.message.includes('401')) throw err
+  }
+  return null
+}
+
+async function fetchViaProxy<T>(
+  cleanPath: string,
+  params: Record<string, string | number>,
+  authToken: string,
+): Promise<T> {
+  const fallbackQs = new URLSearchParams({
+    path: cleanPath,
+    ...Object.fromEntries(Object.entries(params).map(([k, v]) => [k, String(v)])),
+  }).toString()
+  const res = await fetch(`/api/mentari?${fallbackQs}`, {
+    headers: {
+      Authorization: `Bearer ${authToken}`,
+      Accept: 'application/json',
+    },
+  })
+  if (res.status === 401) {
+    throw new Error('Sesi token Mentari telah kedaluwarsa (401). Perbarui token Anda.')
+  }
+  if (!res.ok) {
+    const errJson = (await res.json().catch(() => ({}))) as { message?: string; statusMessage?: string }
+    throw new Error(errJson.message ?? errJson.statusMessage ?? `Gagal memuat data (${res.status}).`)
+  }
+  return (await res.json()) as T
+}
+
 export function useTelemetri() {
   const config = useRuntimeConfig()
   const { isAuthenticated, fetchMe } = useAuth()
@@ -270,48 +330,20 @@ export function useTelemetri() {
     if (!hasToken.value) {
       throw new Error('Token Mentari belum diatur.')
     }
-    const cleanPath = path.replace(/^\/+/, '')
+    const cleanPath = trimLeadingSlashes(path)
     const qs = new URLSearchParams(
       Object.entries(params).map(([k, v]) => [k, String(v)]),
     ).toString()
     const suffix = qs ? `?${qs}` : ''
-    const gatewayUrl = config.public.mentariGatewayUrl.replace(/\/+$/, '')
+    const gatewayUrl = trimTrailingSlashes(config.public.mentariGatewayUrl)
+    const authToken = token.value.trim()
 
     if (import.meta.client && gatewayUrl) {
-      try {
-        const res = await fetch(`${gatewayUrl}/${cleanPath}${suffix}`, {
-          headers: {
-            Authorization: `Bearer ${token.value.trim()}`,
-            Accept: 'application/json',
-          },
-        })
-        if (res.status === 401) {
-          throw new Error('Sesi token Mentari telah kedaluwarsa (401). Perbarui token Anda.')
-        }
-        if (res.ok) return (await res.json()) as T
-      } catch (err) {
-        if (err instanceof Error && err.message.includes('401')) throw err
-      }
+      const data = await fetchViaGateway<T>(gatewayUrl, cleanPath, suffix, authToken)
+      if (data !== null) return data
     }
 
-    const fallbackQs = new URLSearchParams({
-      path: cleanPath,
-      ...Object.fromEntries(Object.entries(params).map(([k, v]) => [k, String(v)])),
-    }).toString()
-    const res = await fetch(`/api/mentari?${fallbackQs}`, {
-      headers: {
-        Authorization: `Bearer ${token.value.trim()}`,
-        Accept: 'application/json',
-      },
-    })
-    if (res.status === 401) {
-      throw new Error('Sesi token Mentari telah kedaluwarsa (401). Perbarui token Anda.')
-    }
-    if (!res.ok) {
-      const errJson = (await res.json().catch(() => ({}))) as { message?: string; statusMessage?: string }
-      throw new Error(errJson.message ?? errJson.statusMessage ?? `Gagal memuat data (${res.status}).`)
-    }
-    return (await res.json()) as T
+    return fetchViaProxy<T>(cleanPath, params, authToken)
   }
 
   async function loadCourses(): Promise<void> {

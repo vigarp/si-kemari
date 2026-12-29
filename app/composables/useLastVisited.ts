@@ -59,12 +59,12 @@ export function useLastVisited() {
     weekCode: string,
   ): boolean {
     const cur = lastVisited.value
-    return Boolean(cur && cur.courseId === courseId && cur.type === type && cur.weekCode === weekCode)
+    return cur?.courseId === courseId && cur.type === type && cur.weekCode === weekCode
   }
 
   function isCourseLastVisited(courseId: string, weekCode: string): boolean {
     const cur = lastVisited.value
-    return Boolean(cur && cur.courseId === courseId && cur.weekCode === weekCode)
+    return cur?.courseId === courseId && cur.weekCode === weekCode
   }
 
   return {

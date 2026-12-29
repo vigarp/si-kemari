@@ -13,7 +13,7 @@ export interface MentariPathValidation {
 
 function hasForbiddenChar(value: string): boolean {
   for (let i = 0; i < value.length; i++) {
-    const code = value.charCodeAt(i)
+    const code = value.codePointAt(i) ?? 0
     if (code <= 0x1f || code === 0x7f || value[i] === '\\') {
       return true
     }

@@ -50,7 +50,9 @@ export interface ActiveWeekInfo {
   status: Exclude<WeekStatus, 'past'>
 }
 
-export function getPekanNumber(pekan: string | number | null | undefined): number | 'UTS' | 'UAS' {
+export type PekanInput = string | number | null | undefined
+
+export function getPekanNumber(pekan: PekanInput): number | 'UTS' | 'UAS' {
   if (pekan === null || pekan === undefined) return 1
   if (typeof pekan === 'number') return pekan
 
@@ -66,14 +68,14 @@ export function getPekanNumber(pekan: string | number | null | undefined): numbe
   return Number.isNaN(parsed) ? 1 : parsed
 }
 
-export function getPekanSortOrder(pekan: string | number | null | undefined): number {
+export function getPekanSortOrder(pekan: PekanInput): number {
   const num = getPekanNumber(pekan)
   if (num === 'UTS') return 7.5
   if (num === 'UAS') return 14.5
   return num
 }
 
-export function getPekanLabel(pekan: string | number | null | undefined): string {
+export function getPekanLabel(pekan: PekanInput): string {
   const num = getPekanNumber(pekan)
   if (num === 'UTS') return 'Pekan UTS'
   if (num === 'UAS') return 'Pekan UAS'

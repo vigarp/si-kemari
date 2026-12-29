@@ -73,6 +73,7 @@ async function handleSubmit(): Promise<void> {
         <UFormField label="Username / NIM" name="username" required>
           <UInput
             v-model="form.username"
+            type="text"
             placeholder="Contoh: 251011700310 atau admin"
             autocomplete="username"
             class="w-full"

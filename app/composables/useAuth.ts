@@ -14,6 +14,21 @@ function getErrorMessage(err: unknown, fallback: string): string {
   return fallback
 }
 
+async function changePassword(
+  oldPassword: string,
+  newPassword: string,
+): Promise<{ ok: true } | { ok: false; message: string }> {
+  try {
+    await $fetch('/api/auth/change-password', {
+      method: 'POST',
+      body: { oldPassword, newPassword },
+    })
+    return { ok: true }
+  } catch (err) {
+    return { ok: false, message: getErrorMessage(err, 'Gagal memperbarui kata sandi.') }
+  }
+}
+
 export function useAuth() {
   const user = useState<UserProfile | null>('auth:user', () => null)
   const memberships = useState<UserMembership[]>('auth:memberships', () => [])
@@ -70,21 +85,6 @@ export function useAuth() {
       user.value = null
       memberships.value = []
       initialized.value = true
-    }
-  }
-
-  async function changePassword(
-    oldPassword: string,
-    newPassword: string,
-  ): Promise<{ ok: true } | { ok: false; message: string }> {
-    try {
-      await $fetch('/api/auth/change-password', {
-        method: 'POST',
-        body: { oldPassword, newPassword },
-      })
-      return { ok: true }
-    } catch (err) {
-      return { ok: false, message: getErrorMessage(err, 'Gagal memperbarui kata sandi.') }
     }
   }
 
