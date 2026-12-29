@@ -27,7 +27,7 @@ const statusLabel = computed(() =>
         </div>
 
         <h1 class="text-2xl sm:text-3xl font-bold tracking-tight">
-          Portal Akademik {{ selectedClass?.name ?? 'SI-KEMARI' }}
+          Portal Kelas {{ selectedClass?.name ?? 'SI-KEMARI' }}
         </h1>
         <p class="text-sm text-slate-600 dark:text-slate-400 max-w-2xl">
           Calon Sarjana — Biar Ga bingung mau kemana
