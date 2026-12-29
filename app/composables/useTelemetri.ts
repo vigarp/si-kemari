@@ -1,0 +1,459 @@
+import type { ApiSuccess } from '#shared/types/api'
+import {
+  getMaxPertemuan,
+  parseMentariAuth,
+  type MentariCourseLike,
+} from '#shared/utils/mentari-parser'
+
+const STORAGE_TOKEN_KEY = 'sikemari_mentari_jwt'
+const STORAGE_NIM_KEY = 'sikemari_mentari_nim'
+const STORAGE_NAME_KEY = 'sikemari_mentari_name'
+
+export interface MentariCourse extends MentariCourseLike {
+  kode_course: string
+  coursename?: string
+  nama_mata_kuliah?: string
+}
+
+export interface MentariSubSection {
+  id?: string | number
+  kode_template?: string
+  warningAlert?: string | null
+  judul?: string
+}
+
+export interface MentariSection {
+  kode_section: string
+  sub_section?: MentariSubSection[]
+}
+
+export interface MentariPeserta {
+  nim: string
+  nama_mahasiswa: string
+  alamat_email?: string
+}
+
+export interface MentariCourseDetail {
+  kode_course?: string
+  data?: MentariSection[]
+  peserta?: MentariPeserta[]
+}
+
+export interface MentariTopic {
+  id: string | number
+  judul?: string
+}
+
+export interface MentariReply {
+  id: string | number
+  id_parent?: string | number | null
+  id_dosen?: string | number | null
+  nim?: string | null
+  konten?: string
+  createdAt?: string
+  created_at?: string
+  dosen?: { nama_gelar?: string; nama_dosen?: string } | null
+  mahasiswa?: { nama_mahasiswa?: string } | null
+  nama_mahasiswa?: string
+  _topicJudul?: string
+}
+
+const courseDetailCache = new Map<string, MentariCourseDetail>()
+const forumScanCache = new Map<
+  string,
+  { detail: MentariCourseDetail; topics: MentariTopic[]; replies: MentariReply[]; status: string }
+>()
+
+function getScanKey(kodeCourse: string, meetingNo: number): string {
+  return `${kodeCourse}::${meetingNo}`
+}
+
+export function useTelemetri() {
+  const config = useRuntimeConfig()
+  const { isAuthenticated, fetchMe } = useAuth()
+
+  const token = useState<string>('telemetri:token', () => '')
+  const userNim = useState<string>('telemetri:nim', () => '')
+  const userName = useState<string>('telemetri:name', () => '')
+  const courses = useState<MentariCourse[]>('telemetri:courses', () => [])
+  const selectedCourseKode = useState<string>('telemetri:courseKode', () => '')
+  const selectedPertemuanNum = useState<number>('telemetri:pertemuan', () => 1)
+  const courseDetail = useState<MentariCourseDetail | null>('telemetri:detail', () => null)
+  const forumTopics = useState<MentariTopic[]>('telemetri:topics', () => [])
+  const topicReplies = useState<MentariReply[]>('telemetri:replies', () => [])
+  const loading = useState<boolean>('telemetri:loading', () => false)
+  const scanning = useState<boolean>('telemetri:scanning', () => false)
+  const scanningForum = useState<boolean>('telemetri:scanningForum', () => false)
+  const error = useState<string | null>('telemetri:error', () => null)
+  const statusMessage = useState<string>('telemetri:status', () => '')
+  const isFromCache = useState<boolean>('telemetri:cached', () => false)
+
+  const hasToken = computed(() => token.value.trim().length > 10)
+  const selectedCourse = computed(
+    () => courses.value.find((c) => c.kode_course === selectedCourseKode.value) ?? null,
+  )
+  const availableMeetingCount = computed(() => {
+    let maxFromDetail = 0
+    for (const sec of courseDetail.value?.data ?? []) {
+      const m = /^PERTEMUAN_(\d+)$/.exec(sec.kode_section)
+      if (m) {
+        const n = Number.parseInt(m[1]!, 10)
+        if (n > maxFromDetail) maxFromDetail = n
+      }
+    }
+    return Math.max(maxFromDetail, getMaxPertemuan(selectedCourse.value))
+  })
+
+  const currentSection = computed(() => {
+    const target = `PERTEMUAN_${selectedPertemuanNum.value}`
+    return courseDetail.value?.data?.find((s) => s.kode_section === target) ?? null
+  })
+
+  const moduleStatuses = computed(() => {
+    const subs = currentSection.value?.sub_section ?? []
+    const find = (code: string) => subs.find((s) => s.kode_template === code) ?? null
+    return {
+      preTest: find('PRE_TEST'),
+      forum: find('FORUM_DISKUSI'),
+      postTest: find('POST_TEST'),
+      kuesioner: find('KUESIONER') ?? find('QUESIONER'),
+    }
+  })
+
+  const personalStats = computed(() => {
+    const nimTarget = userNim.value.trim()
+    const myReplies = topicReplies.value.filter((r) => (r.nim ?? '').trim() === nimTarget)
+    const myReplyIds = new Set(myReplies.map((r) => r.id))
+
+    const topicBreakdown: Record<string, number> = {}
+    for (const r of myReplies) {
+      const title = r._topicJudul ?? 'Diskusi'
+      topicBreakdown[title] = (topicBreakdown[title] ?? 0) + 1
+    }
+
+    const lecturerReplies = topicReplies.value
+      .filter((r) => myReplyIds.has(r.id_parent ?? '') && (r.id_dosen != null || Boolean(r.dosen)))
+      .map((r) => ({
+        id: r.id,
+        author: r.dosen?.nama_gelar ?? r.dosen?.nama_dosen ?? 'Dosen Pengampu',
+        konten: r.konten ?? '',
+        createdAt: r.createdAt ?? r.created_at ?? null,
+      }))
+
+    return {
+      nim: nimTarget,
+      myReplyCount: myReplies.length,
+      isEligible: myReplies.length >= 2,
+      topicBreakdown,
+      lecturerReplies,
+    }
+  })
+
+  const classStats = computed(() => {
+    const replyMap = new Map<string, number>()
+    for (const r of topicReplies.value) {
+      if (!r.nim) continue
+      const key = r.nim.trim()
+      replyMap.set(key, (replyMap.get(key) ?? 0) + 1)
+    }
+
+    let eligibleCount = 0
+    let partialCount = 0
+    let noneCount = 0
+
+    const students = (courseDetail.value?.peserta ?? []).map((p, idx) => {
+      const total = replyMap.get(p.nim.trim()) ?? 0
+      let status: 'eligible' | 'partial' | 'none' = 'none'
+      if (total >= 2) {
+        status = 'eligible'
+        eligibleCount += 1
+      } else if (total === 1) {
+        status = 'partial'
+        partialCount += 1
+      } else {
+        noneCount += 1
+      }
+      return {
+        index: idx + 1,
+        nim: p.nim,
+        nama: p.nama_mahasiswa,
+        totalReplies: total,
+        status,
+      }
+    })
+
+    const totalStudents = students.length
+    const percentage =
+      totalStudents > 0 ? ((eligibleCount / totalStudents) * 100).toFixed(1) : '0.0'
+
+    return { totalStudents, eligibleCount, partialCount, noneCount, percentage, students }
+  })
+
+  function applyParsedToken(rawInput: string): boolean {
+    const parsed = parseMentariAuth(rawInput)
+    const clean = parsed.token || rawInput.trim()
+    token.value = clean
+    if (parsed.nim) userNim.value = parsed.nim
+    if (parsed.fullName) userName.value = parsed.fullName
+
+    if (import.meta.client) {
+      if (clean) localStorage.setItem(STORAGE_TOKEN_KEY, clean)
+      else localStorage.removeItem(STORAGE_TOKEN_KEY)
+      if (parsed.nim) localStorage.setItem(STORAGE_NIM_KEY, parsed.nim)
+      if (parsed.fullName) localStorage.setItem(STORAGE_NAME_KEY, parsed.fullName)
+    }
+    return parsed.valid
+  }
+
+  async function hydrateToken(): Promise<void> {
+    if (!import.meta.client) return
+    const saved = localStorage.getItem(STORAGE_TOKEN_KEY)
+    if (saved) {
+      applyParsedToken(saved)
+      userNim.value = userNim.value || localStorage.getItem(STORAGE_NIM_KEY) || ''
+      userName.value = userName.value || localStorage.getItem(STORAGE_NAME_KEY) || ''
+      return
+    }
+    if (!isAuthenticated.value) return
+    try {
+      const res = await $fetch<ApiSuccess<{ token: string } | null>>('/api/auth/mentari-token')
+      if (res.data?.token) {
+        applyParsedToken(res.data.token)
+      }
+    } catch {
+      // ignore if user has no saved token
+    }
+  }
+
+  async function saveToken(
+    rawInput: string,
+    syncToAccount = false,
+  ): Promise<{ ok: boolean; message?: string }> {
+    const valid = applyParsedToken(rawInput)
+    if (!valid) {
+      return { ok: false, message: 'Token JWT Mentari tidak valid atau tidak dikenali.' }
+    }
+    if (syncToAccount && isAuthenticated.value) {
+      try {
+        await $fetch('/api/auth/mentari-token', {
+          method: 'PUT',
+          body: { rawInput },
+        })
+        await fetchMe(true)
+      } catch {
+        return { ok: true, message: 'Token aktif di perangkat, namun gagal sinkron ke akun.' }
+      }
+    }
+    return { ok: true }
+  }
+
+  function clearLocalToken(): void {
+    token.value = ''
+    userNim.value = ''
+    userName.value = ''
+    courses.value = []
+    selectedCourseKode.value = ''
+    courseDetail.value = null
+    forumTopics.value = []
+    topicReplies.value = []
+    courseDetailCache.clear()
+    forumScanCache.clear()
+    isFromCache.value = false
+    if (import.meta.client) {
+      localStorage.removeItem(STORAGE_TOKEN_KEY)
+      localStorage.removeItem(STORAGE_NIM_KEY)
+      localStorage.removeItem(STORAGE_NAME_KEY)
+    }
+  }
+
+  async function apiFetch<T>(path: string, params: Record<string, string | number> = {}): Promise<T> {
+    if (!hasToken.value) {
+      throw new Error('Token Mentari belum diatur.')
+    }
+    const cleanPath = path.replace(/^\/+/, '')
+    const qs = new URLSearchParams(
+      Object.entries(params).map(([k, v]) => [k, String(v)]),
+    ).toString()
+    const suffix = qs ? `?${qs}` : ''
+    const gatewayUrl = config.public.mentariGatewayUrl.replace(/\/+$/, '')
+
+    if (import.meta.client && gatewayUrl) {
+      try {
+        const res = await fetch(`${gatewayUrl}/${cleanPath}${suffix}`, {
+          headers: {
+            Authorization: `Bearer ${token.value.trim()}`,
+            Accept: 'application/json',
+          },
+        })
+        if (res.status === 401) {
+          throw new Error('Sesi token Mentari telah kedaluwarsa (401). Perbarui token Anda.')
+        }
+        if (res.ok) return (await res.json()) as T
+      } catch (err) {
+        if (err instanceof Error && err.message.includes('401')) throw err
+      }
+    }
+
+    const fallbackQs = new URLSearchParams({
+      path: cleanPath,
+      ...Object.fromEntries(Object.entries(params).map(([k, v]) => [k, String(v)])),
+    }).toString()
+    const res = await fetch(`/api/mentari?${fallbackQs}`, {
+      headers: {
+        Authorization: `Bearer ${token.value.trim()}`,
+        Accept: 'application/json',
+      },
+    })
+    if (res.status === 401) {
+      throw new Error('Sesi token Mentari telah kedaluwarsa (401). Perbarui token Anda.')
+    }
+    if (!res.ok) {
+      const errJson = (await res.json().catch(() => ({}))) as { message?: string; statusMessage?: string }
+      throw new Error(errJson.message ?? errJson.statusMessage ?? `Gagal memuat data (${res.status}).`)
+    }
+    return (await res.json()) as T
+  }
+
+  async function loadCourses(): Promise<void> {
+    if (!hasToken.value) return
+    loading.value = true
+    error.value = null
+    try {
+      const res = await apiFetch<{ data?: MentariCourse[] }>('user-course', { page: 1, limit: 100 })
+      courses.value = res.data ?? []
+      if (!selectedCourseKode.value && courses.value.length > 0) {
+        selectedCourseKode.value = courses.value[0]!.kode_course
+      }
+    } catch (err) {
+      error.value = err instanceof Error ? err.message : 'Gagal memuat daftar mata kuliah.'
+    } finally {
+      loading.value = false
+    }
+  }
+
+  async function loadCourseDetail(forceRefresh = false): Promise<void> {
+    const targetCourse = selectedCourseKode.value
+    if (!hasToken.value || !targetCourse) return
+    error.value = null
+
+    if (forceRefresh) {
+      courseDetailCache.delete(targetCourse)
+      forumScanCache.delete(getScanKey(targetCourse, selectedPertemuanNum.value))
+    }
+
+    const cached = courseDetailCache.get(targetCourse)
+    if (cached) {
+      courseDetail.value = cached
+      isFromCache.value = true
+      return
+    }
+
+    scanning.value = true
+    isFromCache.value = false
+    statusMessage.value = 'Mengambil modul perkuliahan...'
+    forumTopics.value = []
+    topicReplies.value = []
+
+    try {
+      const detail = await apiFetch<MentariCourseDetail>(`user-course/${targetCourse}`)
+      courseDetailCache.set(targetCourse, detail)
+      courseDetail.value = detail
+    } catch (err) {
+      error.value = err instanceof Error ? err.message : 'Gagal mengambil detail mata kuliah.'
+    } finally {
+      scanning.value = false
+    }
+  }
+
+  async function scanForumDetails(forceRefresh = false): Promise<void> {
+    const targetCourse = selectedCourseKode.value
+    const meetingNo = selectedPertemuanNum.value
+    if (!hasToken.value || !targetCourse) return
+    error.value = null
+
+    const cacheKey = getScanKey(targetCourse, meetingNo)
+    const cached = !forceRefresh ? forumScanCache.get(cacheKey) : undefined
+    if (cached) {
+      courseDetail.value = cached.detail
+      forumTopics.value = cached.topics
+      topicReplies.value = cached.replies
+      statusMessage.value = cached.status
+      isFromCache.value = true
+      return
+    }
+
+    scanningForum.value = true
+    isFromCache.value = false
+    statusMessage.value = 'Memeriksa topik forum...'
+    try {
+      if (!courseDetail.value || forceRefresh) {
+        await loadCourseDetail(forceRefresh)
+        if (error.value) return
+      }
+
+      const forum = moduleStatuses.value.forum
+      if (!forum?.id || forum.warningAlert) {
+        forumTopics.value = []
+        topicReplies.value = []
+        statusMessage.value = forum?.warningAlert ?? 'Forum diskusi belum dibuka oleh dosen.'
+        return
+      }
+
+      const topicsRes = await apiFetch<{ data?: MentariTopic[] }>(`forum/topic/${forum.id}`)
+      const topics = topicsRes.data ?? []
+      const replies: MentariReply[] = []
+
+      for (const topic of topics) {
+        const replyRes = await apiFetch<{ data?: MentariReply[] }>(`forum/reply/${topic.id}`)
+        for (const r of replyRes.data ?? []) {
+          replies.push({ ...r, _topicJudul: topic.judul ?? 'Diskusi' })
+        }
+      }
+
+      forumTopics.value = topics
+      topicReplies.value = replies
+      statusMessage.value = `Ditemukan ${topics.length} topik dan ${replies.length} balasan.`
+      if (courseDetail.value) {
+        forumScanCache.set(cacheKey, {
+          detail: courseDetail.value,
+          topics,
+          replies,
+          status: statusMessage.value,
+        })
+      }
+    } catch (err) {
+      error.value = err instanceof Error ? err.message : 'Gagal memindai forum diskusi.'
+    } finally {
+      scanningForum.value = false
+    }
+  }
+
+  return {
+    token,
+    userNim,
+    userName,
+    hasToken,
+    courses,
+    selectedCourseKode,
+    selectedPertemuanNum,
+    availableMeetingCount,
+    courseDetail,
+    moduleStatuses,
+    forumTopics,
+    topicReplies,
+    personalStats,
+    classStats,
+    loading,
+    scanning,
+    scanningForum,
+    error,
+    statusMessage,
+    isFromCache,
+    hydrateToken,
+    saveToken,
+    clearLocalToken,
+    loadCourses,
+    loadCourseDetail,
+    scanForumDetails,
+  }
+}
