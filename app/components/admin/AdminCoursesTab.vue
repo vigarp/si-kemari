@@ -6,6 +6,8 @@ const { selectedClassId } = useAcademicContext()
 const courses = ref<Course[]>([])
 const lecturers = ref<Lecturer[]>([])
 
+const NO_LECTURER_VALUE = '__none__'
+
 const courseForm = reactive({
   code: '',
   name: '',
@@ -13,12 +15,12 @@ const courseForm = reactive({
   groupNo: 1,
   timeSlot: '',
   room: '',
-  lecturerId: '',
+  lecturerId: NO_LECTURER_VALUE,
 })
 const lecturerForm = reactive({ name: '', phone: '', email: '' })
 
 const lecturerOptions = computed(() => [
-  { label: 'Tanpa Dosen', value: '' },
+  { label: 'Tanpa Dosen', value: NO_LECTURER_VALUE },
   ...lecturers.value.map((l) => ({ label: l.name, value: l.id })),
 ])
 
@@ -45,13 +47,17 @@ async function saveCourse(): Promise<void> {
       groupNo: Number(courseForm.groupNo) || null,
       timeSlot: courseForm.timeSlot || null,
       room: courseForm.room || null,
-      lecturerId: courseForm.lecturerId || null,
+      lecturerId:
+        courseForm.lecturerId && courseForm.lecturerId !== NO_LECTURER_VALUE
+          ? courseForm.lecturerId
+          : null,
     },
   })
   courseForm.code = ''
   courseForm.name = ''
   courseForm.timeSlot = ''
   courseForm.room = ''
+  courseForm.lecturerId = NO_LECTURER_VALUE
   await loadAll()
 }
 
