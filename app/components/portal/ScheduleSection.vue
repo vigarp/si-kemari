@@ -215,6 +215,15 @@ onBeforeUnmount(() => {
                   <UBadge v-if="item.sks" color="neutral" variant="outline" size="xs">
                     {{ item.sks }} SKS
                   </UBadge>
+                  <UBadge
+                    v-if="col.key === 'luring' && item.room"
+                    color="neutral"
+                    variant="subtle"
+                    size="sm"
+                    icon="i-lucide-map-pin"
+                  >
+                    {{ item.room }}
+                  </UBadge>
                 </div>
                 <span v-if="item.courseCode" class="text-[11px] font-mono text-slate-500">
                   {{ item.courseCode }}
@@ -233,10 +242,6 @@ onBeforeUnmount(() => {
                 <p v-if="item.timeSlot" class="flex items-center gap-1.5 tabular-nums">
                   <UIcon name="i-lucide-clock" class="w-3.5 h-3.5 shrink-0 opacity-70" />
                   <span>{{ item.timeSlot }} WIB</span>
-                </p>
-                <p v-if="col.key === 'luring' && item.room" class="flex items-center gap-1.5">
-                  <UIcon name="i-lucide-map-pin" class="w-3.5 h-3.5 shrink-0 opacity-70" />
-                  <span>Ruang {{ item.room }}</span>
                 </p>
               </div>
 

@@ -99,7 +99,7 @@ onMounted(loadAll)
           <UInput v-model="courseForm.name" placeholder="Nama Mata Kuliah" size="sm" class="w-full" required />
           <div class="grid grid-cols-2 gap-2">
             <UInput v-model="courseForm.timeSlot" placeholder="07.40 - 09.20" size="sm" />
-            <UInput v-model="courseForm.room" placeholder="Ruang (cth: Viktor B.301)" size="sm" />
+            <UInput v-model="courseForm.room" placeholder="Ruang (cth: V.931)" size="sm" />
           </div>
           <USelect v-model="courseForm.lecturerId" :items="lecturerOptions" size="sm" class="w-full" />
           <div class="flex justify-end">
