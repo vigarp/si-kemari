@@ -186,30 +186,31 @@ interface DemoCourseSeed {
   sks: number
   groupNo: number
   timeSlot: string
+  room: string
   lecturerId: string
   sortOrder: number
 }
 
 const DEMO_COURSES: DemoCourseSeed[] = [
   // 04SIFE003 — 8 courses (22 SKS)
-  { id: 'demo-crs-main-1', classId: MAIN_CLASS_ID, code: '22SIF0201', name: 'Arsitektur & Pemrograman Web', sks: 3, groupNo: 1, timeSlot: '07.40 - 09.20', lecturerId: 'demo-lec-2', sortOrder: 0 },
-  { id: 'demo-crs-main-2', classId: MAIN_CLASS_ID, code: '22SIF0202', name: 'Basis Data Lanjut', sks: 3, groupNo: 1, timeSlot: '09.20 - 11.00', lecturerId: 'demo-lec-3', sortOrder: 1 },
-  { id: 'demo-crs-main-3', classId: MAIN_CLASS_ID, code: '22SIF0203', name: 'Analitika Data & Statistika', sks: 3, groupNo: 2, timeSlot: '11.00 - 12.40', lecturerId: 'demo-lec-4', sortOrder: 2 },
-  { id: 'demo-crs-main-4', classId: MAIN_CLASS_ID, code: '22SIF0204', name: 'Keamanan Informasi', sks: 3, groupNo: 2, timeSlot: '13.20 - 15.00', lecturerId: 'demo-lec-5', sortOrder: 3 },
-  { id: 'demo-crs-main-5', classId: MAIN_CLASS_ID, code: '22SIF0205', name: 'Manajemen Proyek Sistem Informasi', sks: 2, groupNo: 1, timeSlot: '15.00 - 16.40', lecturerId: 'demo-lec-6', sortOrder: 4 },
-  { id: 'demo-crs-main-6', classId: MAIN_CLASS_ID, code: '22SIF0206', name: 'Pemrograman Mobile (Flutter)', sks: 3, groupNo: 2, timeSlot: '08.00 - 09.40', lecturerId: 'demo-lec-7', sortOrder: 5 },
-  { id: 'demo-crs-main-7', classId: MAIN_CLASS_ID, code: '22SIF0207', name: 'Sistem Informasi Enterprise (ERP)', sks: 3, groupNo: 1, timeSlot: '09.40 - 11.20', lecturerId: 'demo-lec-8', sortOrder: 6 },
-  { id: 'demo-crs-main-8', classId: MAIN_CLASS_ID, code: '22SIF0208', name: 'Rekayasa Perangkat Lunak', sks: 2, groupNo: 1, timeSlot: '13.00 - 14.40', lecturerId: 'demo-lec-1', sortOrder: 7 },
+  { id: 'demo-crs-main-1', classId: MAIN_CLASS_ID, code: '22SIF0201', name: 'Arsitektur & Pemrograman Web', sks: 3, groupNo: 1, timeSlot: '07.40 - 09.20', room: 'Viktor B.301', lecturerId: 'demo-lec-2', sortOrder: 0 },
+  { id: 'demo-crs-main-2', classId: MAIN_CLASS_ID, code: '22SIF0202', name: 'Basis Data Lanjut', sks: 3, groupNo: 1, timeSlot: '09.20 - 11.00', room: 'Lab SI-1', lecturerId: 'demo-lec-3', sortOrder: 1 },
+  { id: 'demo-crs-main-3', classId: MAIN_CLASS_ID, code: '22SIF0203', name: 'Analitika Data & Statistika', sks: 3, groupNo: 2, timeSlot: '11.00 - 12.40', room: 'Viktor C.405', lecturerId: 'demo-lec-4', sortOrder: 2 },
+  { id: 'demo-crs-main-4', classId: MAIN_CLASS_ID, code: '22SIF0204', name: 'Keamanan Informasi', sks: 3, groupNo: 2, timeSlot: '13.20 - 15.00', room: 'Lab SI-2', lecturerId: 'demo-lec-5', sortOrder: 3 },
+  { id: 'demo-crs-main-5', classId: MAIN_CLASS_ID, code: '22SIF0205', name: 'Manajemen Proyek Sistem Informasi', sks: 2, groupNo: 1, timeSlot: '15.00 - 16.40', room: 'Viktor A.204', lecturerId: 'demo-lec-6', sortOrder: 4 },
+  { id: 'demo-crs-main-6', classId: MAIN_CLASS_ID, code: '22SIF0206', name: 'Pemrograman Mobile (Flutter)', sks: 3, groupNo: 2, timeSlot: '08.00 - 09.40', room: 'Lab Mobile-1', lecturerId: 'demo-lec-7', sortOrder: 5 },
+  { id: 'demo-crs-main-7', classId: MAIN_CLASS_ID, code: '22SIF0207', name: 'Sistem Informasi Enterprise (ERP)', sks: 3, groupNo: 1, timeSlot: '09.40 - 11.20', room: 'Viktor B.308', lecturerId: 'demo-lec-8', sortOrder: 6 },
+  { id: 'demo-crs-main-8', classId: MAIN_CLASS_ID, code: '22SIF0208', name: 'Rekayasa Perangkat Lunak', sks: 2, groupNo: 1, timeSlot: '13.00 - 14.40', room: 'Viktor C.302', lecturerId: 'demo-lec-1', sortOrder: 7 },
   // 04SIFE004 — 4 courses
-  { id: 'demo-crs-sec-1', classId: SECOND_CLASS_ID, code: '22SIF0201', name: 'Arsitektur & Pemrograman Web', sks: 3, groupNo: 3, timeSlot: '09.20 - 11.00', lecturerId: 'demo-lec-2', sortOrder: 0 },
-  { id: 'demo-crs-sec-2', classId: SECOND_CLASS_ID, code: '22SIF0202', name: 'Basis Data Lanjut', sks: 3, groupNo: 3, timeSlot: '11.00 - 12.40', lecturerId: 'demo-lec-3', sortOrder: 1 },
-  { id: 'demo-crs-sec-3', classId: SECOND_CLASS_ID, code: '22SIF0204', name: 'Keamanan Informasi', sks: 3, groupNo: 4, timeSlot: '13.20 - 15.00', lecturerId: 'demo-lec-5', sortOrder: 2 },
-  { id: 'demo-crs-sec-4', classId: SECOND_CLASS_ID, code: '22SIF0205', name: 'Manajemen Proyek Sistem Informasi', sks: 2, groupNo: 3, timeSlot: '15.00 - 16.40', lecturerId: 'demo-lec-6', sortOrder: 3 },
+  { id: 'demo-crs-sec-1', classId: SECOND_CLASS_ID, code: '22SIF0201', name: 'Arsitektur & Pemrograman Web', sks: 3, groupNo: 3, timeSlot: '09.20 - 11.00', room: 'Viktor B.302', lecturerId: 'demo-lec-2', sortOrder: 0 },
+  { id: 'demo-crs-sec-2', classId: SECOND_CLASS_ID, code: '22SIF0202', name: 'Basis Data Lanjut', sks: 3, groupNo: 3, timeSlot: '11.00 - 12.40', room: 'Lab SI-3', lecturerId: 'demo-lec-3', sortOrder: 1 },
+  { id: 'demo-crs-sec-3', classId: SECOND_CLASS_ID, code: '22SIF0204', name: 'Keamanan Informasi', sks: 3, groupNo: 4, timeSlot: '13.20 - 15.00', room: 'Viktor A.305', lecturerId: 'demo-lec-5', sortOrder: 2 },
+  { id: 'demo-crs-sec-4', classId: SECOND_CLASS_ID, code: '22SIF0205', name: 'Manajemen Proyek Sistem Informasi', sks: 2, groupNo: 3, timeSlot: '15.00 - 16.40', room: 'Viktor A.206', lecturerId: 'demo-lec-6', sortOrder: 3 },
   // 03SIFE003 (Archive) — 4 courses
-  { id: 'demo-crs-arc-1', classId: ARCHIVE_CLASS_ID, code: '22SIF0101', name: 'Pemrograman Berorientasi Obyek', sks: 3, groupNo: 1, timeSlot: '07.40 - 09.20', lecturerId: 'demo-lec-1', sortOrder: 0 },
-  { id: 'demo-crs-arc-2', classId: ARCHIVE_CLASS_ID, code: '22SIF0102', name: 'Interaksi Manusia & Komputer', sks: 2, groupNo: 1, timeSlot: '09.20 - 11.00', lecturerId: 'demo-lec-2', sortOrder: 1 },
-  { id: 'demo-crs-arc-3', classId: ARCHIVE_CLASS_ID, code: '22SIF0103', name: 'Sistem Basis Data', sks: 3, groupNo: 1, timeSlot: '11.00 - 12.40', lecturerId: 'demo-lec-3', sortOrder: 2 },
-  { id: 'demo-crs-arc-4', classId: ARCHIVE_CLASS_ID, code: '22SIF0104', name: 'Jaringan Komputer', sks: 3, groupNo: 2, timeSlot: '13.20 - 15.00', lecturerId: 'demo-lec-5', sortOrder: 3 },
+  { id: 'demo-crs-arc-1', classId: ARCHIVE_CLASS_ID, code: '22SIF0101', name: 'Pemrograman Berorientasi Obyek', sks: 3, groupNo: 1, timeSlot: '07.40 - 09.20', room: 'Lab SI-1', lecturerId: 'demo-lec-1', sortOrder: 0 },
+  { id: 'demo-crs-arc-2', classId: ARCHIVE_CLASS_ID, code: '22SIF0102', name: 'Interaksi Manusia & Komputer', sks: 2, groupNo: 1, timeSlot: '09.20 - 11.00', room: 'Viktor B.205', lecturerId: 'demo-lec-2', sortOrder: 1 },
+  { id: 'demo-crs-arc-3', classId: ARCHIVE_CLASS_ID, code: '22SIF0103', name: 'Sistem Basis Data', sks: 3, groupNo: 1, timeSlot: '11.00 - 12.40', room: 'Lab SI-2', lecturerId: 'demo-lec-3', sortOrder: 2 },
+  { id: 'demo-crs-arc-4', classId: ARCHIVE_CLASS_ID, code: '22SIF0104', name: 'Jaringan Komputer', sks: 3, groupNo: 2, timeSlot: '13.20 - 15.00', room: 'Lab Jaringan-1', lecturerId: 'demo-lec-5', sortOrder: 3 },
 ]
 
 const DEMO_STUDENT_NAMES = [

@@ -236,6 +236,7 @@ export async function getClassAttendanceData(
       sks: courses.sks,
       groupNo: courses.groupNo,
       timeSlot: courses.timeSlot,
+      room: courses.room,
       lecturerId: courses.lecturerId,
       lecturerName: lecturers.name,
       sortOrder: courses.sortOrder,

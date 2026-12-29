@@ -200,4 +200,29 @@ describe('server/database/bootstrap & context repo', () => {
     expect(Number(freshRecords.rows[0]?.count ?? 0)).toBe(0)
     client.close()
   })
+
+  it('auto-migrates legacy courses table by adding missing room column', async () => {
+    const client = createClient({ url: ':memory:' })
+    await client.execute(`
+      CREATE TABLE courses (
+        id TEXT PRIMARY KEY NOT NULL,
+        class_id TEXT NOT NULL,
+        code TEXT,
+        name TEXT NOT NULL,
+        sks INTEGER NOT NULL DEFAULT 2,
+        group_no INTEGER,
+        time_slot TEXT,
+        lecturer_id TEXT,
+        sort_order INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )
+    `)
+
+    await ensureDatabaseTables(client)
+
+    const info = await client.execute('PRAGMA table_info(courses)')
+    const columns = info.rows.map((row) => String(row.name))
+    expect(columns).toContain('room')
+    client.close()
+  })
 })

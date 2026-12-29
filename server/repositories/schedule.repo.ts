@@ -32,6 +32,7 @@ export async function getClassSchedule(
       sks: courses.sks,
       groupNo: courses.groupNo,
       timeSlot: courses.timeSlot,
+      room: courses.room,
       lecturerId: courses.lecturerId,
       lecturerName: lecturers.name,
       sortOrder: courses.sortOrder,
@@ -70,6 +71,7 @@ export async function getClassSchedule(
       sks: course?.sks,
       lecturerName: course?.lecturerName ?? null,
       timeSlot: row.timeOverride ?? course?.timeSlot ?? null,
+      room: course?.room ?? null,
     }
     const list = itemsByWeek.get(row.weekId) ?? []
     list.push(hydrated)

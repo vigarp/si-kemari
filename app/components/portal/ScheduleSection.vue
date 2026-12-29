@@ -192,8 +192,14 @@ onMounted(() => {
             >
               <div class="flex items-start justify-between gap-2">
                 <div class="flex flex-wrap items-center gap-1.5">
-                  <UBadge v-if="item.meetings.length" :color="col.badgeColor" variant="soft" size="xs">
-                    Pert. {{ item.meetings.join(', ') }}
+                  <UBadge
+                    v-if="item.meetings.length"
+                    :color="col.badgeColor"
+                    variant="soft"
+                    size="sm"
+                    class="font-semibold"
+                  >
+                    Pertemuan {{ item.meetings.join(', ') }}
                   </UBadge>
                   <UBadge v-if="item.sks" color="neutral" variant="outline" size="xs">
                     {{ item.sks }} SKS
@@ -216,6 +222,10 @@ onMounted(() => {
                 <p v-if="item.timeSlot" class="flex items-center gap-1.5 tabular-nums">
                   <UIcon name="i-lucide-clock" class="w-3.5 h-3.5 shrink-0 opacity-70" />
                   <span>{{ item.timeSlot }} WIB</span>
+                </p>
+                <p v-if="col.key === 'luring' && item.room" class="flex items-center gap-1.5">
+                  <UIcon name="i-lucide-map-pin" class="w-3.5 h-3.5 shrink-0 opacity-70" />
+                  <span>Ruang {{ item.room }}</span>
                 </p>
               </div>
 

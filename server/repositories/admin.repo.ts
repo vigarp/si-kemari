@@ -248,6 +248,7 @@ export interface UpsertCourseInput {
   sks: number
   groupNo?: number | null
   timeSlot?: string | null
+  room?: string | null
   lecturerId?: string | null
   sortOrder?: number
 }
@@ -268,6 +269,7 @@ export async function upsertCourse(
       sks: input.sks,
       groupNo: input.groupNo ?? null,
       timeSlot: input.timeSlot?.trim() || null,
+      room: input.room?.trim() || null,
       lecturerId: input.lecturerId?.trim() || null,
       sortOrder: input.sortOrder ?? 0,
     })
@@ -279,6 +281,7 @@ export async function upsertCourse(
         sks: input.sks,
         groupNo: input.groupNo ?? null,
         timeSlot: input.timeSlot?.trim() || null,
+        room: input.room?.trim() || null,
         lecturerId: input.lecturerId?.trim() || null,
         sortOrder: input.sortOrder ?? 0,
       },
@@ -291,6 +294,7 @@ export async function upsertCourse(
       sks: courses.sks,
       groupNo: courses.groupNo,
       timeSlot: courses.timeSlot,
+      room: courses.room,
       lecturerId: courses.lecturerId,
       sortOrder: courses.sortOrder,
     })

@@ -89,6 +89,7 @@ export interface Course {
   sks: number
   groupNo: number | null
   timeSlot: string | null
+  room: string | null
   lecturerId: string | null
   lecturerName?: string | null
   sortOrder: number
@@ -106,6 +107,7 @@ export interface ScheduleItem {
   sks?: number
   lecturerName?: string | null
   timeSlot?: string | null
+  room?: string | null
 }
 
 export interface ScheduleWeek {

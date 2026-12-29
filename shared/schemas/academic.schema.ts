@@ -36,6 +36,7 @@ export const courseSchema = z.object({
   sks: z.number().int().min(1).max(6).default(2),
   groupNo: z.number().int().min(1).max(10).nullable().optional(),
   timeSlot: z.string().trim().max(64).nullable().optional(),
+  room: z.string().trim().max(64).nullable().optional(),
   lecturerId: z.string().trim().max(64).nullable().optional(),
   sortOrder: z.number().int().min(0).max(1000).optional().default(0),
 })

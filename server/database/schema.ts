@@ -94,6 +94,7 @@ export const courses = sqliteTable(
     sks: integer('sks').notNull().default(2),
     groupNo: integer('group_no'),
     timeSlot: text('time_slot'),
+    room: text('room'),
     lecturerId: text('lecturer_id').references(() => lecturers.id, {
       onDelete: 'set null',
     }),

@@ -12,6 +12,7 @@ const courseForm = reactive({
   sks: 2,
   groupNo: 1,
   timeSlot: '',
+  room: '',
   lecturerId: '',
 })
 const lecturerForm = reactive({ name: '', phone: '', email: '' })
@@ -43,12 +44,14 @@ async function saveCourse(): Promise<void> {
       sks: Number(courseForm.sks),
       groupNo: Number(courseForm.groupNo) || null,
       timeSlot: courseForm.timeSlot || null,
+      room: courseForm.room || null,
       lecturerId: courseForm.lecturerId || null,
     },
   })
   courseForm.code = ''
   courseForm.name = ''
   courseForm.timeSlot = ''
+  courseForm.room = ''
   await loadAll()
 }
 
@@ -96,8 +99,9 @@ onMounted(loadAll)
           <UInput v-model="courseForm.name" placeholder="Nama Mata Kuliah" size="sm" class="w-full" required />
           <div class="grid grid-cols-2 gap-2">
             <UInput v-model="courseForm.timeSlot" placeholder="07.40 - 09.20" size="sm" />
-            <USelect v-model="courseForm.lecturerId" :items="lecturerOptions" size="sm" />
+            <UInput v-model="courseForm.room" placeholder="Ruang (cth: Viktor B.301)" size="sm" />
           </div>
+          <USelect v-model="courseForm.lecturerId" :items="lecturerOptions" size="sm" class="w-full" />
           <div class="flex justify-end">
             <UButton type="submit" size="xs" color="primary">Simpan MK</UButton>
           </div>
@@ -108,7 +112,7 @@ onMounted(loadAll)
             <div class="min-w-0">
               <div class="font-semibold truncate">{{ c.name }}</div>
               <div class="text-[11px] text-slate-500">
-                {{ c.code ?? '-' }} · {{ c.sks }} SKS{{ c.lecturerName ? ` · ${c.lecturerName}` : '' }}
+                {{ c.code ?? '-' }} · {{ c.sks }} SKS{{ c.room ? ` · ${c.room}` : '' }}{{ c.lecturerName ? ` · ${c.lecturerName}` : '' }}
               </div>
             </div>
             <UButton icon="i-lucide-trash-2" color="error" variant="ghost" size="xs" aria-label="Hapus mata kuliah" @click="removeCourse(c.id)" />

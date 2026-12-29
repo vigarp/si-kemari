@@ -52,6 +52,7 @@ async function setupDb() {
     name: 'Java I',
     sks: 3,
     timeSlot: '07.40 - 09.20',
+    room: 'Viktor B.301',
     lecturerId: 'lec-1',
     sortOrder: 0,
   })
@@ -92,6 +93,7 @@ describe('server/repositories (schedule, agenda, calendar)', () => {
     expect(hydrated.weeks.map((w) => w.weekCode)).toEqual(['I', 'UTS', 'VIII'])
     expect(hydrated.weeks[0]?.items[0]?.courseName).toBe('Java I')
     expect(hydrated.weeks[1]?.items[0]?.timeSlot).toBe('08.00 - 10.00')
+    expect(hydrated.weeks[0]?.items[0]?.room).toBe('Viktor B.301')
     expect(hydrated.weeks[0]?.items[0]?.lecturerName).toBe('Pak Harits')
 
     client.close()

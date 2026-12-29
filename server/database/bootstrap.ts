@@ -77,6 +77,7 @@ const TABLE_STATEMENTS: string[] = [
     sks INTEGER NOT NULL DEFAULT 2,
     group_no INTEGER,
     time_slot TEXT,
+    room TEXT,
     lecturer_id TEXT REFERENCES lecturers(id) ON DELETE SET NULL,
     sort_order INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -248,10 +249,19 @@ function slugId(prefix: string, raw: string): string {
   return `${prefix}-${clean}`
 }
 
+async function ensureCoursesRoomColumn(client: Client): Promise<void> {
+  const result = await client.execute('PRAGMA table_info(courses)')
+  const hasRoom = result.rows.some((row) => row.name === 'room')
+  if (!hasRoom) {
+    await client.execute('ALTER TABLE courses ADD COLUMN room TEXT')
+  }
+}
+
 export async function ensureDatabaseTables(client: Client): Promise<void> {
   for (const statement of TABLE_STATEMENTS) {
     await client.execute(statement)
   }
+  await ensureCoursesRoomColumn(client)
 }
 
 const SAFE_TABLE_NAME_REGEX = /^[A-Za-z_]\w*$/
