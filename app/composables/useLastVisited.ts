@@ -53,6 +53,16 @@ export function useLastVisited() {
     }
   }
 
+  function clearVisited(): void {
+    lastVisited.value = null
+    if (!import.meta.client) return
+    try {
+      localStorage.removeItem(STORAGE_KEY)
+    } catch {
+      // ignore storage errors
+    }
+  }
+
   function isButtonLastVisited(
     courseId: string,
     type: LastVisitedActionType,
@@ -71,6 +81,7 @@ export function useLastVisited() {
     lastVisited,
     hydrate,
     markVisited,
+    clearVisited,
     isButtonLastVisited,
     isCourseLastVisited,
   }

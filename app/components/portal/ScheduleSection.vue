@@ -14,7 +14,7 @@ const {
   prevWeek,
   nextWeek,
 } = usePortalData()
-const { hydrate, markVisited, isButtonLastVisited, isCourseLastVisited } = useLastVisited()
+const { lastVisited, hydrate, markVisited, clearVisited, isButtonLastVisited, isCourseLastVisited } = useLastVisited()
 
 const daringDateRange = computed(() => {
   const start = currentWeek.value?.daringStartDate
@@ -70,8 +70,19 @@ function onVisit(item: ScheduleItem, type: 'mentari' | 'presensi'): void {
   markVisited(item.courseId, type, currentWeek.value.weekCode)
 }
 
+function handleDocumentClick(event: MouseEvent): void {
+  if (!lastVisited.value) return
+  if (event.target instanceof Element && event.target.closest('[data-visit-trigger]')) return
+  clearVisited()
+}
+
 onMounted(() => {
   hydrate()
+  document.addEventListener('click', handleDocumentClick)
+})
+
+onBeforeUnmount(() => {
+  document.removeEventListener('click', handleDocumentClick)
 })
 </script>
 
@@ -238,6 +249,7 @@ onMounted(() => {
                   color="warning"
                   variant="soft"
                   icon="i-lucide-external-link"
+                  data-visit-trigger
                   :class="
                     currentWeek && isButtonLastVisited(item.courseId, 'mentari', currentWeek.weekCode)
                       ? 'ring-2 ring-amber-500'
@@ -255,6 +267,7 @@ onMounted(() => {
                   color="primary"
                   variant="soft"
                   icon="i-lucide-check-square"
+                  data-visit-trigger
                   :class="
                     currentWeek && isButtonLastVisited(item.courseId, 'presensi', currentWeek.weekCode)
                       ? 'ring-2 ring-primary-500'
