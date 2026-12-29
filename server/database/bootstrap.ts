@@ -268,13 +268,15 @@ export async function resetDatabaseTables(client: Client): Promise<string[]> {
     .map((row) => (typeof row.name === 'string' ? row.name : ''))
     .filter((name) => SAFE_TABLE_NAME_REGEX.test(name))
 
-  await client.execute('PRAGMA foreign_keys = OFF')
-  try {
-    for (const tableName of tableNames) {
-      await client.execute(`DROP TABLE IF EXISTS "${tableName}"`)
-    }
-  } finally {
-    await client.execute('PRAGMA foreign_keys = ON')
+  if (tableNames.length > 0) {
+    // Use executeMultiple so PRAGMA foreign_keys = OFF and all DROP TABLE statements
+    // execute on a single Hrana stream (required for stateless Turso HTTP connections).
+    const dropSql = [
+      'PRAGMA foreign_keys = OFF;',
+      ...tableNames.map((tableName) => `DROP TABLE IF EXISTS "${tableName}";`),
+      'PRAGMA foreign_keys = ON;',
+    ].join('\n')
+    await client.executeMultiple(dropSql)
   }
 
   await ensureDatabaseTables(client)
@@ -544,7 +546,10 @@ export async function ensureDatabaseReady(explicitDb?: AppDatabase): Promise<App
     const db = getDb()
     await ensureDatabaseTables(client)
     await seedDefaultAdmin(db)
-  })()
+  })().catch((err) => {
+    bootstrapPromise = null
+    throw err
+  })
 
   await bootstrapPromise
   return getDb()

@@ -172,4 +172,32 @@ describe('server/database/bootstrap & context repo', () => {
     expect(ctx.classes).toHaveLength(0)
     client.close()
   })
+
+  it('drops tables with dangling foreign keys cleanly in one stream', async () => {
+    const client = createClient({ url: ':memory:' })
+    await client.executeMultiple(`
+      PRAGMA foreign_keys = ON;
+      CREATE TABLE students (id TEXT PRIMARY KEY);
+      CREATE TABLE attendance_records (
+        id INTEGER PRIMARY KEY,
+        student_id TEXT NOT NULL,
+        FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE
+      );
+      INSERT INTO students (id) VALUES ('s1');
+      INSERT INTO attendance_records (id, student_id) VALUES (1, 's1');
+    `)
+
+    const dropped = await resetDatabaseTables(client)
+    expect(dropped).toContain('students')
+    expect(dropped).toContain('attendance_records')
+
+    const legacyTable = await client.execute(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'students'",
+    )
+    expect(legacyTable.rows).toHaveLength(0)
+
+    const freshRecords = await client.execute('SELECT COUNT(*) AS count FROM attendance_records')
+    expect(Number(freshRecords.rows[0]?.count ?? 0)).toBe(0)
+    client.close()
+  })
 })
