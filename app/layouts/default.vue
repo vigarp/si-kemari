@@ -1,6 +1,7 @@
 <script setup lang="ts">
 const { fetchMe } = useAuth()
-const { fetchContext } = useAcademicContext()
+const { selectedClass, fetchContext } = useAcademicContext()
+const currentYear = new Date().getFullYear()
 
 onMounted(async () => {
   await Promise.all([fetchMe(), fetchContext()])
@@ -15,9 +16,16 @@ onMounted(async () => {
       <slot />
     </main>
 
-    <footer class="border-t border-slate-200 dark:border-slate-800 py-5 text-center text-xs text-slate-500 dark:text-slate-400">
-      <div class="max-w-[1140px] mx-auto px-3.5 sm:px-6">
-        SI-KEMARI — Portal Akademik &amp; Manajemen Kelas Multi-Semester
+    <footer class="border-t border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-900/60 py-5 text-xs text-slate-600 dark:text-slate-400">
+      <div class="max-w-[1140px] mx-auto px-3.5 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-center sm:text-left">
+        <p>
+          <span class="font-medium text-slate-800 dark:text-slate-200">
+            &copy; {{ currentYear }} SI-KEMARI (Sistem Informasi Kelas {{ selectedClass?.code ?? 'UNPAM' }})
+          </span>
+          <span class="mx-1.5 opacity-60">&bull;</span>
+          <span>&ldquo;Sistem Informasi Kelas: Biar Ga Usah Kesana-Kemari&rdquo;</span>
+        </p>
+        <p class="shrink-0">Universitas Pamulang</p>
       </div>
     </footer>
 
